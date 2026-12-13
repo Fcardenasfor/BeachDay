@@ -27,9 +27,11 @@ run "pwa-mobile-engineer 03 install UI decision"    pwa-mobile-engineer/examples
 run "frontend-engineer 03 axe + a11y (Chromium)"    frontend-engineer/examples node 03-a11y.e2e.mjs
 run "ui-designer 02 token contrast"                 ui-designer-apple-liquid-glass/examples $TS 02-check-contrast.ts
 run "ux-designer 03 UI copy rules"                  ux-designer-apple-hig/examples $TS 03-check-ui-copy.ts
-run "security-engineer 01 scrypt passwords"         security-engineer/examples $TS --test 01-password-hash.test.ts
-run "security-engineer 02 session + CSRF"           security-engineer/examples $TS --test 02-session-and-csrf.test.ts
-run "security-engineer 03 path allow-list"          security-engineer/examples $TS --test 03-path-allowlist.test.ts
+run "security-engineer 01 scrypt (superseded, D6)"  security-engineer/examples/superseded $TS --test 01-password-hash.test.ts
+run "security-engineer 02 session+CSRF (superseded)" security-engineer/examples/superseded $TS --test 02-session-and-csrf.test.ts
+run "security-engineer 03 path allow-list + secrets" security-engineer/examples $TS --test 03-path-allowlist.test.ts
+run "security-engineer 04 JWKS cache + role gate"   security-engineer/examples $TS --test 04-jwks-cache-and-role.test.ts
+run "security-engineer 05 redirect allow-list"      security-engineer/examples $TS --test 05-redirect-allowlist.test.ts
 run "agent-console-engineer 01 tool loop (SDK)"     agent-console-engineer/examples $TS --test 01-tool-loop.test.ts
 run "agent-console-engineer 02 atomic commit"       agent-console-engineer/examples $TS --test 02-atomic-commit.test.ts
 run "agent-console-engineer 03 SSE relay"           agent-console-engineer/examples $TS --test 03-sse-relay.test.ts
@@ -38,6 +40,7 @@ run "netlify-engineer 02 function (tsc + call)"     netlify-engineer/examples $T
 run "netlify-engineer 03 Blobs conditional writes"  netlify-engineer/examples $TS 03-blobs-conditional-writes.ts
 run "qa-engineer 01 Playwright e2e"                 qa-engineer/examples/01-e2e npx playwright test --trace off --reporter=line
 run "qa-engineer 02 Vitest gates"                   . npx vitest run qa-engineer/examples/02-vitest
+run "qa-engineer 03 auth e2e (Playwright)"          qa-engineer/examples/03-auth-e2e npx playwright test --trace off --reporter=line
 run "software-architect 02 strict shared types"     software-architect/examples/02-shared-types bash check.sh
 run "supabase-auth-engineer 01 profiles + RLS (PGlite)" supabase-auth-engineer/examples/01-profiles-rls $TS run-pglite.ts
 if ls -d /usr/lib/postgresql/*/bin >/dev/null 2>&1 || command -v initdb >/dev/null; then

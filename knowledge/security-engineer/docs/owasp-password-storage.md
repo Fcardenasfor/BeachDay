@@ -1,4 +1,6 @@
-# OWASP Password Storage: the console password
+# OWASP Password Storage: the console password (SUPERSEDED by D6)
+
+> **Superseded by D6 (2026-12-13).** The console password gate is not built. Supabase Auth stores and checks passwords. Kept for history and for the OWASP facts only. Current design: `docs/security/threat-model.md`, `docs/04-agent-console.md` §4.2.
 
 Source: https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html (retrieved 2026-12-13).
 
@@ -11,9 +13,9 @@ Source: https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sh
 - A salt is "a unique, randomly generated string that is added to each password". A pepper "should not be stored along with the generated hash".
 - Work factor: "There is no golden rule for the ideal work factor". It "can be increased over time", usually by re-hashing at next login.
 
-## Beach Day decision
+## Beach Day decision (superseded by D6)
 - Node has `crypto.scrypt` built in and no built-in Argon2id. Netlify Functions run Node, and adding a native Argon2 module adds bundling risk, so **use scrypt with N = 2^17, r = 8, p = 1** (OWASP's stated minimum).
 - Memory is 128 × N × r = 128 MiB. Node's default `maxmem` is 32 MiB, so pass `maxmem: 256 * 1024 * 1024`. Netlify functions default to 1024 MB of memory (docs/03), so this fits.
 - Store `scrypt$N$r$p$saltB64$hashB64` in the env var `CONSOLE_PASSWORD_HASH`, never the password itself.
 - Compare with `crypto.timingSafeEqual`.
-- [`../examples/01-password-hash.test.ts`](../examples/01-password-hash.test.ts) runs this.
+- [`../examples/superseded/01-password-hash.test.ts`](../examples/superseded/01-password-hash.test.ts) runs this (kept for history).

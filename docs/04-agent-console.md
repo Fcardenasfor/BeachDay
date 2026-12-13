@@ -208,19 +208,96 @@ Proposal: p_01J... approved in Agent Console
 
 ## 4. Security
 
+Owner: `security-engineer`. The full threat model, decisions and runbooks are in [security/threat-model.md](security/threat-model.md) ("TM" below). Decision D6 (Supabase Auth + `super_admin`) replaced the console password gate on 2026-12-13.
+
 ### 4.1 Threat model (what we defend against)
 
 | Threat | Control |
 | --- | --- |
-| Stranger finds `/console` and runs up the Claude bill or pushes code | Password gate on **every** `/api/*` function; rate limits; daily budget |
-| Leaked GitHub token | Fine-grained PAT scoped to one repo, Contents only, with expiry; kept only in Netlify env |
-| Agent (or prompt-injected text in a repo file) tries to change security code, workflows or dependencies | Path allow-list + deny-list enforced server-side at propose **and** at approve; human reviews the diff |
+| Stolen `super_admin` session: XSS reads the tokens supabase-js keeps in `localStorage`, a phished password, or a device left signed in. The attacker uses it to Approve malicious code to `main` | Strict CSP with no inline or third-party script, and escaped chat output (§4.5). Human diff review. Deny list (§4.4). 1 h access tokens with refresh-token reuse detection. **Kill switch:** demote the role in SQL, which takes effect on the next request (TM §9) |
+| Role escalation: a user updates `profiles.role`, sets `user_metadata.role`, or forges a claim | RLS: select own row only, no client insert, update or delete. Rows come only from the `security definer` trigger. The role is never read from metadata or claims. The guard reads `profiles` on **every** request (§4.2) |
+| Forged or confused token (`alg: none`, HS256 via a leaked legacy secret, wrong `iss`/`aud`, a key in the header) | jose `jwtVerify`: ES256/RS256 only, `iss`, `aud = authenticated`, `exp`, `sub`. The JWKS URL comes only from `SUPABASE_URL`. The legacy JWT secret is revoked at set-up |
+| Supabase secret key or legacy `service_role` key leaks (it bypasses RLS, so anyone holding it can self-promote) | Never created or configured anywhere (D6). The guard refuses any non-publishable key. The secret scan covers `sb_secret_` and JWTs. Legacy keys are deactivated at set-up |
+| Misconfigured redirect allow-list or open redirect: the attacker starts a Google or reset flow with their own PKCE verifier and receives the code | Only the exact production `/auth/callback` and `/auth/reset` plus `localhost`. **No deploy-preview patterns**: Supabase's `**--<site>.netlify.app/**` matches any host (TM §4 S1). No `?next=` redirector in the app |
+| Google account or mailbox takeover (Supabase links identities by email) | The lead uses 2-step verification on Google and on the mailbox, plus a 15+ character password-manager password. TOTP MFA for `super_admin` is recommended (open, lead) |
+| Email enumeration in sign-up, sign-in or reset | Neutral copy (Wren). Supabase responses already obfuscate |
+| Stranger or ordinary `user` runs up the Claude bill or pushes code | The auth gate on **every** `/api/*` function (401/403), rate limits, daily budget |
+| Leaked GitHub token | Fine-grained PAT scoped to one repo, Contents only, with an expiry, kept only in Netlify env (§4.3) |
+| Agent, or prompt-injected text in a repo file, tries to change security code, auth, RLS, workflows or dependencies | Path allow-list and deny list enforced server-side at propose **and** at approve. Human reviews the diff |
 | Secret written into the repo by an agent | Secret-pattern scan on proposed content |
-| CSRF from another site using the owner's cookie | `SameSite=Strict` cookie + `Origin` check + per-session CSRF token on POST |
-| Brute-forcing the password | Netlify per-IP rate limit on login + lockout counter in Blobs + slow hash (scrypt) |
-| Secrets reaching the browser | Keys only in function env; never echoed; no `VITE_` secrets; error messages generic |
+| CSRF | Bearer tokens are never attached automatically and functions send no CORS headers, so there's no ambient credential. The `Origin` check stays as defence in depth |
+| Secrets reaching the browser | Keys only in function env. Never echoed. No `VITE_` secrets. Generic error messages |
 
-### 4.2 Password gate
+### 4.2 Auth gate (D6)
+
+Every protected function (`agents`, `agent-chat`, `proposals`, `approve`, `jobs-start`, `jobs-status`) calls the shared guard first, on **every request**:
+- Location: `netlify/functions/_lib/auth/guard.mts` (owner `supabase-auth-engineer`, reviewer `security-engineer`, ADR 0002).
+- Reference implementation and tests: `knowledge/supabase-auth-engineer/examples/02-auth-guard/`.
+- Cache and Origin behaviour: `knowledge/security-engineer/examples/04-jwks-cache-and-role.test.ts`.
+
+The guard runs these steps in order:
+1. **State-changing endpoints:**
+   - POST only.
+   - `Sec-Fetch-Site`, if present, must be `same-origin`.
+   - `Origin` must equal the site origin exactly. A missing `Origin` is refused.
+   - Failure gives **403**, before any token work.
+2. **Token:**
+   - `Authorization: Bearer <access token>`.
+   - Verified with jose against `<SUPABASE_URL>/auth/v1/.well-known/jwks.json` (asymmetric keys).
+   - Options: `issuer = <SUPABASE_URL>/auth/v1`, `audience = authenticated`, `algorithms = ES256/RS256`, `exp` and `sub` required.
+   - Then `role = authenticated` and `sub` must be a UUID.
+   - Missing or invalid token: **401** with `WWW-Authenticate: Bearer`.
+3. **Role:**
+   - Read `public.profiles.role` with a supabase-js client built from `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`, plus the caller's token. RLS returns only the caller's row.
+   - Any role other than `super_admin`, or no row: **403**.
+4. **Fail closed:**
+   - One attempt, no retries.
+   - Data API 401: 401. Other upstream errors, or a JWKS fetch failure: **503** `auth_unavailable`. Never a pass.
+5. **Responses and logging:**
+   - Body is `{ "error": "unauthorized" | "forbidden" | "auth_unavailable" }` with `Cache-Control: no-store`. No CORS headers.
+   - Never log or echo the token or its claims (they include `email`). Log `sub` only.
+6. **Caching (approved by `security-engineer`, TM §4 Q1):**
+   - Only the project's **public** signing keys are cached: one module-scope jose `createRemoteJWKSet` with `cacheMaxAge` 10 min, `cooldownDuration` 30 s and `timeoutDuration` 5 s.
+   - No persisted key cache, and no JWKS URL taken from the token.
+   - **Tokens, roles and guard results are never cached.** A demotion applies on the next request.
+7. **Approve** runs the same guard. The commit message records the approver's Supabase user id (`sub`), never the email.
+
+Background function `agent-job`:
+- It has no user token. It trusts only `JOB_INVOKE_SECRET` (timing-safe compare) and the Blobs record written by the guarded `jobs-start` (single-use `queued` → `running` transition).
+- It can only propose. Continuing a job needs a new guarded request. A guarded cancel flag is checked before each step.
+- This is a bounded exception to "every function, every request" (TM §4, ADR 0001), pending the lead's acknowledgement.
+
+**CSRF with bearer tokens:**
+- There are no cookies, so the browser sends no ambient credential. A cross-site page can't set `Authorization` without a CORS preflight that our functions never approve.
+- The CSRF-token header is therefore superseded. The `Origin` check stays as defence in depth (D6).
+- The remaining CSRF-like risk is login CSRF through the auth redirect, which the redirect allow-list controls (§4.1).
+
+**Token storage trade-off (accepted, TM §4 Q3):**
+- supabase-js keeps the session (access and refresh token) in `localStorage`, which an XSS payload can read. HttpOnly cookies would need our own server-side auth, which D1/D6 rule out.
+- `sessionStorage` or memory storage would only cost the installed PWA its sign-in. They wouldn't stop an XSS payload from using the live token.
+- The mitigation is preventing XSS:
+  - the strict CSP (§4.5)
+  - no third-party script
+  - escaped and sanitised chat rendering
+  - 1 h access tokens
+  - refresh-token reuse detection left on
+
+**Log out:**
+- "Log Out" is `signOut({ scope: "local" })`. "Log Out Everywhere" is `scope: "global"`.
+- Neither revokes an issued access token before `exp` (≤ 1 h). For a suspected compromise, use the kill switch, not Log Out.
+
+**Supabase project settings with security impact** (runbook `docs/06-supabase-auth.md`):
+- Email confirmation on.
+- PKCE flow.
+- Redirect allow-list as in §4.1.
+- Legacy `anon` and `service_role` keys deactivated, and the legacy JWT secret revoked, after ES256 is active.
+- Default 1 h token expiry.
+- Leaked-password protection is Pro-only, so it's an accepted risk on Free (TM §4).
+- The first `super_admin` is promoted **by user id** after the checks in TM §8.
+
+#### Superseded by D6: the password gate (kept for history, do not build)
+
+> Replaced on 2026-12-13 by the auth gate above. `CONSOLE_PASSWORD_HASH`, `SESSION_SECRET`, `auth-login`/`auth-logout`, the `bd_session` cookie, the CSRF token and the login lockout are **not built**.
 
 - One owner password. Store only `CONSOLE_PASSWORD_HASH` (Node `crypto.scrypt` with a random salt, e.g. `scrypt$N$salt$hash`) in Netlify env.
 - `POST /api/auth/login` → verify with `crypto.timingSafeEqual` → set cookie `bd_session=<id>.<expiry>.<HMAC-SHA256(SESSION_SECRET)>` with `HttpOnly; Secure; SameSite=Strict; Path=/api; Max-Age=43200`.
@@ -228,7 +305,8 @@ Proposal: p_01J... approved in Agent Console
 - Login rate limit: Netlify `rateLimit: { windowLimit: 5, windowSize: 60, aggregateBy: ["ip","domain"] }` plus a Blobs counter (e.g. 10 failures/hour per IP hash → 1 h lockout).
 - Allow paste and password managers in the login field (WCAG 2.2 SC 3.3.8 Accessible Authentication).
 - Netlify's site password protection is Pro-only and is **not used** (Free plan, D4). The function-level gate above is the only gate.
-- Later upgrade: real identity (e.g. Netlify Identity or an OAuth provider) if more than one person approves.
+- Later upgrade: real identity (e.g. Netlify Identity or an OAuth provider) if more than one person approves. *(This upgrade happened: D6.)*
+- Old threat-table rows: CSRF via the owner's cookie (`SameSite=Strict` + `Origin` + per-session CSRF token); password brute force (login rate limit + Blobs lockout + scrypt).
 
 ### 4.3 GitHub fine-grained personal access token
 
@@ -257,28 +335,38 @@ const ALLOW = ["src/app/**", "src/console/**", "src/scoring/**", "src/openmeteo/
                "docs/**", "tests/**", "index.html", "console.html"];
 const DENY  = ["netlify/**", "netlify.toml", "public/_headers", "public/_redirects",
                ".claude/**", ".github/**", "scripts/**", "package.json", "package-lock.json",
+               "supabase/**", "src/auth/**",          // D6: auth, RLS and the role model are human-approved only
                "**/.env*", "**/*.pem", "**/*.key"];
 ```
 
 Rules:
 - Normalise first: reject absolute paths, `..` segments, backslashes, NUL bytes, URL-encoding tricks, leading `/`, and case-insensitive collisions with denied paths.
-- Deny wins over allow. Agents can never edit the console's own security code, the build config, CSP headers, their own definitions, CI workflows or dependencies (supply-chain risk).
+- Deny wins over allow. Agents can never edit the console's own security code, the build config, CSP headers, their own definitions, CI workflows or dependencies (supply-chain risk), the Supabase migrations and RLS (`supabase/**`) or the browser auth client (`src/auth/**`). `netlify/**` also covers the auth guard in `netlify/functions/_lib/auth/**` (ADR 0002). The console's Approve skips the team review those paths need, so they change only in reviewed Claude Code sessions (TM §4 Q6). This is a bar for subtle auth changes, not a full barrier: any `src/**` code runs in the same origin, so the human diff review and the CSP remain the controls there.
 - Limits: ≤ 10 files per proposal, ≤ 200 KB per file, UTF-8 text only, file mode always `100644` (no executables, symlinks or submodules).
-- Secret scan: reject content matching key patterns (e.g. `sk-ant-`, `github_pat_`, `ghp_`, `-----BEGIN .* PRIVATE KEY-----`).
+- Secret scan: reject content matching key patterns: `sk-ant-`, `github_pat_`, `ghp_` (and `gho_`/`ghu_`/`ghs_`/`ghr_`), `sb_secret_`, `-----BEGIN .* PRIVATE KEY-----`, `AKIA…`, **any JWT** (a legacy Supabase `anon`/`service_role` key or a user access token), and high-entropy values assigned to secret-looking names. `sb_publishable_` is public and allowed. Worked example: `knowledge/security-engineer/examples/03-path-allowlist.test.ts`.
 - Changes to `docs/**` and `tests/**` could still mislead; the human diff review is the final control.
 
 ### 4.5 No secrets in the browser
 
-- Browser holds only the HttpOnly session cookie (not readable by JS) and a CSRF token.
-- Functions never return env values, raw upstream errors, or system prompts.
-- CSP `connect-src 'self' https://api.open-meteo.com https://marine-api.open-meteo.com` (see `03-architecture.md`) so injected scripts can't exfiltrate to other hosts.
-- Netlify Deploy Previews: no `GITHUB_TOKEN`; optionally a separate low-limit Claude key or none.
+- The browser holds only the public Supabase project URL and **publishable key** (`VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `sb_publishable_...`). They are public by design and reach only what RLS allows. It also holds the user's own Supabase session (§4.2, trade-off recorded).
+- The Supabase **secret key (`sb_secret_...`) and the legacy `service_role` key never exist in Netlify env**, in any context. They are also absent from the build, the functions and the repo. Functions use `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` only, and the guard refuses any other key at start-up. The Google OAuth client secret lives only in the Supabase dashboard.
+- Functions never return env values, raw upstream errors, tokens, claims or system prompts.
+- CSP on every page:
+  - `script-src 'self'` (no inline, no `eval`, no third-party script)
+  - `connect-src 'self' https://api.open-meteo.com https://marine-api.open-meteo.com https://<project-ref>.supabase.co`
+  - `img-src 'self' data:`, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, `frame-ancestors 'none'`
+
+  Injected scripts can't load, and data can't be sent to other hosts (see `03-architecture.md`, TM §5). This is the mitigation for `localStorage` token storage.
+- The service worker never caches `/api/**`, Supabase responses, `/auth/callback` or `/auth/reset`.
+- Netlify Deploy Previews:
+  - no `GITHUB_TOKEN`; optionally a separate low-limit Claude key, or none
+  - **no Supabase auth**: the preview origins are not in the redirect allow-list (TM §4 S1)
 
 ### 4.6 Rate limits and spend control
 
 | Layer | Limit (starting values) |
 | --- | --- |
-| Netlify `rateLimit` per function per IP | login 5/min; chat 10/min; job start 3/10 min; approve 5/min |
+| Netlify `rateLimit` per function per IP | chat 10/min; job start 3/10 min; approve 5/min. (The login limit is superseded by D6: Supabase Auth rate-limits sign-in, sign-up and reset itself) |
 | Daily budget counter in Blobs (strong consistency) | e.g. 200 Claude requests/day and a token ceiling summed from `usage` |
 | Per request | `max_tokens` cap; `effort` low for chat; max tool steps; job iteration cap and wall-clock cap |
 | Anthropic side | set a spend limit for the API key's workspace in the Claude Console |

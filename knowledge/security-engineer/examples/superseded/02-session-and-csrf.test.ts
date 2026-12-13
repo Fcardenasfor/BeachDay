@@ -1,6 +1,10 @@
+// SUPERSEDED by D6 (2026-12-13): do NOT build the bd_session cookie and the CSRF-token header. Supabase Auth replaced the console
+// password gate. Kept, still run by verify.sh, only as history of the old design. Current examples:
+// ../04-jwks-cache-and-role.test.ts, ../05-redirect-allowlist.test.ts, and
+// knowledge/supabase-auth-engineer/examples/02-auth-guard/. Design: docs/security/threat-model.md.
 // Example 2: signed, stateless session cookie (__Host-, Secure, HttpOnly, SameSite=Strict) with
 // idle and absolute timeouts, plus the layered CSRF check from the OWASP CSRF cheat sheet.
-// Run: node --experimental-strip-types --test 02-session-and-csrf.test.ts
+// Run (from examples/superseded): node --experimental-strip-types --test 02-session-and-csrf.test.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";

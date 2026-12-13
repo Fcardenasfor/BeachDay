@@ -1,5 +1,9 @@
+// SUPERSEDED by D6 (2026-12-13): do NOT build the scrypt console password (CONSOLE_PASSWORD_HASH). Supabase Auth replaced the console
+// password gate. Kept, still run by verify.sh, only as history of the old design. Current examples:
+// ../04-jwks-cache-and-role.test.ts, ../05-redirect-allowlist.test.ts, and
+// knowledge/supabase-auth-engineer/examples/02-auth-guard/. Design: docs/security/threat-model.md.
 // Example 1: hash and verify the console password with scrypt at OWASP's minimum parameters.
-// Run: node --experimental-strip-types --test 01-password-hash.test.ts
+// Run (from examples/superseded): node --experimental-strip-types --test 01-password-hash.test.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes, scrypt as scryptCb, timingSafeEqual, type ScryptOptions } from "node:crypto";

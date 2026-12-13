@@ -9,7 +9,12 @@ Source: https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forger
 - "SameSite Cookie Attribute can be used for session cookies but be careful to NOT set a cookie specifically for a domain."
 - Fetch Metadata: servers can use "most importantly `Sec-Fetch-Site` — as a lightweight and reliable method to block obvious cross-site requests". "Because some legacy browsers do not send `Sec-Fetch-*` headers, a fallback to standard origin verification" (the `Origin` header) is needed.
 
-## Beach Day layered check (every state-changing `/api/*` request)
+## Beach Day under D6 (bearer tokens, no cookies)
+- CSRF needs an ambient credential that the browser attaches by itself. D6 sends the Supabase access token in the `Authorization` header, which a cross-site form or `fetch` can't set without a CORS preflight that our functions never approve (no `Access-Control-Allow-*` headers). So there is **no CSRF token** and no session cookie.
+- The `Origin` check stays as defence in depth (D6): every state-changing `/api/*` request must be POST, `Sec-Fetch-Site` (when present) must be `same-origin`, and `Origin` must equal the site origin exactly. Missing `Origin` is refused. Runs before any token work: `../examples/04-jwks-cache-and-role.test.ts`.
+- New CSRF-like risk: **login CSRF / code injection** through the auth redirect. PKCE covers a stolen code but not a flow the attacker starts; the redirect allow-list is the control (`owasp-oauth2-browser-storage.md`).
+
+## Superseded by D6 (kept for history): the cookie-era layered check
 1. Method must be POST. GET never changes state.
 2. `Sec-Fetch-Site` must be `same-origin` if present; reject `cross-site` and `same-site`.
 3. If `Sec-Fetch-Site` is absent, `Origin` must equal the site origin exactly. Reject a missing `Origin` on POST.
