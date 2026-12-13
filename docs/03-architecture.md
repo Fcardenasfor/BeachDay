@@ -106,6 +106,8 @@ Tooling recommendation: **Vite + TypeScript**, no heavy framework (Preact is fin
 
 ### `netlify.toml` sketch
 
+Updated 2026-12-13 for D6. The runnable, checked copy is `knowledge/netlify-engineer/examples/01-netlify.toml` (checked by `01-check-netlify-toml.ts`). No secret and no Supabase key of any kind goes in this file.
+
 ```toml
 [build]
   command = "node scripts/build-agents.mjs && npm run build"
@@ -116,6 +118,22 @@ Tooling recommendation: **Vite + TypeScript**, no heavy framework (Preact is fin
   node_bundler = "esbuild"
   included_files = ["netlify/functions/_generated/agents.json"]
 
+# D6: Supabase return pages are the SPA shell (rewrite, status 200), served fresh.
+[[redirects]]
+  from = "/auth/callback"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/auth/reset"
+  to = "/index.html"
+  status = 200
+
+[[headers]]
+  for = "/auth/*"
+  [headers.values]
+    Cache-Control = "no-cache"
+
 [[headers]]
   for = "/manifest.webmanifest"
   [headers.values]
@@ -124,18 +142,22 @@ Tooling recommendation: **Vite + TypeScript**, no heavy framework (Preact is fin
 [[headers]]
   for = "/*"
   [headers.values]
-    Content-Security-Policy = "default-src 'self'; connect-src 'self' https://api.open-meteo.com https://marine-api.open-meteo.com; img-src 'self' data:; style-src 'self'; script-src 'self'; frame-ancestors 'none'; base-uri 'self'"
+    Content-Security-Policy = "default-src 'self'; connect-src 'self' https://api.open-meteo.com https://marine-api.open-meteo.com https://<project-ref>.supabase.co; img-src 'self' data:; style-src 'self'; script-src 'self'; manifest-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
     Referrer-Policy = "strict-origin-when-cross-origin"
     X-Content-Type-Options = "nosniff"
+    Permissions-Policy = "geolocation=(), camera=(), microphone=()"
 ```
 
-Netlify's file-based configuration supports `included_files` to bundle extra files with functions; a generated JSON module imported by the function also works and is simpler.
+- `connect-src` names the exact project origin, never `*.supabase.co`. Google sign-in is a full-page redirect, so no Google origin is needed. There is no Realtime socket, so no `wss:` entry.
+- The `/auth/*` rewrites and header come from `pwa-mobile-engineer` (T3). Netlify's redirect docs: rules are processed top to bottom, the first match wins, and `force` defaults to false, so a rewrite only applies where no static file exists (https://docs.netlify.com/manage/routing/redirects/overview/). Confirm on the first Deploy Preview that `/auth/callback?code=x` returns the app HTML with status 200 and `Cache-Control: no-cache`.
+- Netlify headers "apply only to files Netlify serves from our own backing store", so `/api/*` responses set their own `Cache-Control: no-store` in code, and headers cannot differ per deploy context: Deploy Previews get the same CSP as production (https://docs.netlify.com/manage/routing/headers/).
+- Netlify's file-based configuration supports `included_files` to bundle extra files with functions; a generated JSON module imported by the function also works and is simpler.
 
 ---
 
 ## 3. Netlify Functions: the facts that constrain the design
 
-Modern Netlify Functions are files in `netlify/functions/` with a default export `(req: Request, context: Context) => Response` and an exported `config` (path, method, rateLimit, background...). TypeScript files (`.mts`) need no extra tooling.
+Modern Netlify Functions are files in `netlify/functions/` (D6 adds the guard, see "Shared code and the guard" below) with a default export `(req: Request, context: Context) => Response` and an exported `config` (path, method, rateLimit, background...). TypeScript files (`.mts`) need no extra tooling.
 
 ```ts
 import type { Config, Context } from "@netlify/functions";
@@ -166,13 +188,21 @@ Note: the older *Lambda-compatibility* page still says streaming has a "10 secon
 
 | Type | How | Use in Beach Day |
 | --- | --- | --- |
-| Synchronous | default | login, agent list, proposal list/approve, job status |
+| Synchronous | default | agent list, proposal list / get / reject / approve, job start and status. Every one calls the auth guard first (D6) |
 | **Streaming** | return `new Response(readableStream, { headers: { "content-type": "text/event-stream" } })` | agent chat (tokens appear as they are generated) |
 | **Background** | `config.background = true` (or `-background` filename suffix) | long agent jobs; client gets an immediate empty **202**; no streaming; **retried after 1 min and again 2 min later on error** → must be idempotent |
 | Scheduled | `config.schedule` (cron) | optional forecast cache, Blobs cleanup |
 | Event handlers | export object with e.g. `deploySucceeded(event)` | mark an approved proposal as "deployed" |
 
 `context` gives `ip` (for rate limiting/logging), `geo`, `requestId`, and `waitUntil(promise)` (finish work after the response, but still within the function's execution limit, so not a substitute for background functions).
+
+### Shared code and the guard (D6, ADR 0002)
+
+- Shared helpers live in `netlify/functions/_lib/`; the Supabase guard is `netlify/functions/_lib/auth/guard.mts` (`requireSuperAdmin`, `assertPublishableKey`). It is imported by every protected function and is **never itself a function**.
+- **What Netlify's docs actually say** (Get started with functions, read 2026-12-13): a file directly in `netlify/functions/` is a function, and "if you use a subdirectory, the entry file must be named `index` or match the subdirectory name". The Get started, Overview and Configuration pages say **nothing** about underscore-prefixed folders being skipped, so the earlier shorthand "underscore folders aren't deployed" is not confirmed by the docs. Our protection is the entry-file rule: no file under `_lib/` is named `index.*` or `_lib.*`, and none directly in `_lib/auth/` is named `index.*` or `auth.*`. `guard.mts` satisfies this. Do not put a helper file straight into `netlify/functions/`, and do not use `_shared/` (ADR 0002).
+- `01-check-netlify-toml.ts` (`checkFunctionLayout`) encodes this on a file list; CI should run it over `git ls-files netlify/functions`. After the first deploy, the Functions tab must list only our seven functions.
+- The guard makes two outbound calls per console request (JWKS, then one `profiles` read; ADR 0001). Both go to the Supabase origin, count against Supabase's limits and not Netlify's, and add no extra Netlify invocation. They do add latency inside the 60 s synchronous and streaming limits (budget about 50 s of work, as above), and a Supabase outage returns 503 (fail closed). Functions are in `cmh` (US East); the Supabase region is still a lead item (decisions.md "Still open" 4), and the closer the two are, the smaller that latency.
+- Env vars the functions read for auth: `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` only (section 4).
 
 ### Rate limiting (all plans, in code)
 
@@ -190,23 +220,40 @@ Enforcement may lag up to ~10 s after a client crosses the threshold, so keep an
 
 ## 4. Environment variables (secrets)
 
+Updated 2026-12-13 for D6. Netlify's own text: environment variables have "a key name, scope, and one or more contextual values", and scopes "are available on Pro and Enterprise plans" (https://docs.netlify.com/build/environment-variables/overview/).
+
 - Set them in the **Netlify UI / CLI / API**, not in `netlify.toml` (the docs recommend this to keep sensitive values out of the repository; `netlify.toml` values also override UI values).
-- Mark them **"Contains secret values"** (Secrets Controller).
-- Restrict **scope to Functions** (scopes are a Pro/Enterprise feature). **Beach Day is on the Free plan (D4)**, so scopes are not available: secrets are also visible to the build. The build must never print or embed them.
+- Mark the real secrets **"Contains secret values"** (Secrets Controller). Do **not** mark the four Supabase variables secret (see "Secret scanning" below).
+- Restrict **scope to Functions** (scopes are a Pro/Enterprise feature). **Beach Day is on the Free plan (D4)**, so scopes are not available: every variable is also visible to the build. The build must never print or embed secrets.
 - Use different values per **deploy context** if Deploy Previews should use a separate low-budget Claude key or no GitHub token at all (recommended: Deploy Previews get **no** `GITHUB_TOKEN`, so preview builds can never commit).
-- Values ≤ 5,000 characters; keys alphanumeric + underscore, starting with a letter.
+- Values <= 5,000 characters; keys alphanumeric + underscore, starting with a letter.
 - Never prefix a secret with `VITE_` (Vite inlines `VITE_*` variables into the browser bundle).
 
-| Variable | Purpose |
-| --- | --- |
-| `ANTHROPIC_API_KEY` | Claude API (read automatically by `@anthropic-ai/sdk`) |
-| `GITHUB_TOKEN` | fine-grained PAT, `fcardenasfor/beachday` only, Contents read/write |
-| `GITHUB_REPO` | `fcardenasfor/beachday` |
-| `GITHUB_BRANCH` | `main` |
-| `CONSOLE_PASSWORD_HASH` | scrypt hash of the console password (never the password itself) |
-| `SESSION_SECRET` | 32+ random bytes for signing session cookies |
-| `JOB_INVOKE_SECRET` | shared secret so only our own functions can trigger the background job |
-| `DAILY_REQUEST_BUDGET` | e.g. `200`, app-level cap on Claude calls per day |
+| Variable | Read by | Contexts | Secret flag | Purpose |
+| --- | --- | --- | --- | --- |
+| `ANTHROPIC_API_KEY` | functions | production (previews: a low-budget key or none) | yes | Claude API (read automatically by `@anthropic-ai/sdk`) |
+| `GITHUB_TOKEN` | functions | **production only** | yes | fine-grained PAT, `fcardenasfor/beachday` only, Contents read/write (D5) |
+| `GITHUB_REPO` | functions | all | no | `fcardenasfor/beachday` |
+| `GITHUB_BRANCH` | functions | all | no | `main` |
+| `JOB_INVOKE_SECRET` | functions | production | yes | shared secret so only our own functions can trigger the background job |
+| `DAILY_REQUEST_BUDGET` | functions | all | no | e.g. `200`, app-level cap on Claude calls per day |
+| `VITE_SUPABASE_URL` | Vite build (browser) | all | **no** | `https://<project-ref>.supabase.co`; public by design (D6) |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | Vite build (browser) | all | **no** | `sb_publishable_...`; public by design, reaches only what RLS allows (D6) |
+| `SUPABASE_URL` | functions (the guard) | all | no | same value as `VITE_SUPABASE_URL` |
+| `SUPABASE_PUBLISHABLE_KEY` | functions (the guard) | all | no | same value as `VITE_SUPABASE_PUBLISHABLE_KEY` |
+
+**Superseded by D6, do not create:** `CONSOLE_PASSWORD_HASH` (scrypt hash of a console password) and `SESSION_SECRET` (cookie signing). Supabase Auth owns passwords and sessions now.
+
+**Never set, in any context, under any name:** the Supabase secret key (`sb_secret_...`) or the legacy `service_role` key. A secret key bypasses RLS (D6), so a leak would hand over the `profiles` table and role changes. The Google client ID and secret live only in the Supabase dashboard, never in Netlify. Controls:
+- `01-check-netlify-toml.ts` fails if `netlify.toml` contains `sb_secret_` or `service_role` (even in a comment), a JWT-looking value, `CONSOLE_PASSWORD_HASH` or `SESSION_SECRET`, or a secret-looking `VITE_` variable.
+- The security-engineer secret scan on proposals already rejects `sb_secret_` (`docs/04-agent-console.md`); the same pattern should be in CI over the repo.
+- The UI cannot be checked by code, so the deploy and rotation runbook (`docs/runbooks/`, netlify-engineer) has a manual step: list the site's variables and confirm only the names in the table above exist.
+
+**Secret scanning and the public variables.** Netlify's Secrets Controller scans the repo and the build output for the values of variables marked secret, and "if the scanning process finds secret values, it fails the build" (https://docs.netlify.com/build/environment-variables/secrets-controller/, https://docs.netlify.com/manage/security/secret-scanning/). `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` are inlined into the bundle on purpose, so marking them secret would break every build. Keep them plain. `SECRETS_SCAN_OMIT_KEYS` exists but is the wrong tool here: the values really are public.
+
+**Free-plan impact of D6.** No new Netlify feature is needed and nothing needs Pro. There are four more plain variables, which the Free plan's lack of scopes does not affect because they are public. Per console request the guard adds one JWKS fetch (usually cached by jose in a warm instance, pending the security-engineer decision in ADR 0001) and one `profiles` read, both billed and limited on Supabase's side, with no extra Netlify function invocation. Rotating the publishable key is a Supabase setting plus a redeploy of the four variables.
+
+**Deploy Previews and Supabase.** A Deploy Preview only works for sign-in if its origin is on Supabase's redirect allow-list; Netlify's header rules cannot differ per context, so the CSP already allows the Supabase origin there. **Whether previews get auth at all is pending a `security-engineer` decision** (the shared-rules question in `docs/plan/2026-12-13-supabase-auth.md`; the allow-list pattern `https://**--<site-name>.netlify.app/**` is only added if that is approved). Until then: Deploy Previews have no `GITHUB_TOKEN` and no console secrets, the four Supabase variables are set for all contexts so a preview builds, and sign-in on a preview is not promised. Playwright runs against the preview with Supabase and Google mocked (`page.route`), so it does not need a live redirect.
 
 ---
 
@@ -235,8 +282,10 @@ Stores:
 1. Netlify site linked to `fcardenasfor/beachday`, **production branch `main`**, continuous deployment on push.
 2. Every PR gets a **Deploy Preview** URL (functions are immutable per deploy, so a preview never changes production functions).
 3. The Agent Console's Approve action commits to `main` through the GitHub API → Netlify sees the push → builds and deploys automatically. No build hook is needed for this path. (Build hooks, `POST https://api.netlify.com/build_hooks/<id>`, remain useful to force a rebuild without a commit.)
-4. Rollback: Netlify's "Publish deploy" on a previous deploy, or a revert commit.
+4. Rollback: Netlify's "Publish deploy" on a previous deploy, plus a revert commit on `main` so the next push does not redeploy the bad change. Env vars and Supabase settings are not part of a deploy: a rollback does not undo a changed variable, a Supabase redirect-URL change or a role change (the lead's SQL), so the runbook lists those separately.
 5. Optionally subscribe a function to `deploySucceeded` to flip proposals from `committed` to `deployed`.
+6. D6 checks on every deploy (CI, then once by hand on the Deploy Preview): `/auth/callback` and `/auth/reset` return the app shell with status 200 and `Cache-Control: no-cache`; the `Content-Security-Policy` header contains the project's Supabase origin; a call to any protected `/api/*` function without a token returns 401 and with a non-admin token 403; the Functions tab lists only the seven functions in section 3.
+7. The build must never print env vars, and the four Supabase variables are the only auth variables it needs.
 
 ---
 
@@ -249,7 +298,9 @@ Stores:
 | Env var scopes | Pro, Enterprise |
 | Site password protection / basic auth via headers | Pro, Enterprise |
 
-Decided: Beach Day stays on the **Free** plan for now ([decisions.md](decisions.md), D4). The design does not depend on Pro: the console password gate is implemented in our functions (see `04-agent-console.md`).
+Decided: Beach Day stays on the **Free** plan for now ([decisions.md](decisions.md), D4). The design does not depend on Pro. D6 replaced the console password gate (which D4 had us implement in our own functions because site password protection needs Pro) with Supabase Auth plus a role check in every function (`04-agent-console.md`, ADR 0001). That still needs nothing from Netlify beyond Functions, Blobs, headers and redirects, all of which are on Free.
+
+Free-plan usage to watch (netlify-engineer reports trends to the orchestrator): function invocations (each console call is one; the guard adds none), bandwidth, build minutes (the Approve-to-`main` flow triggers a production build for every approved proposal, D3), and Blobs operations. Supabase's own limits and plan are the lead's open item (decisions.md "Still open" 4) and are tracked by `supabase-auth-engineer`, not here.
 
 ---
 
@@ -268,3 +319,8 @@ Decided: Beach Day stays on the **Free** plan for now ([decisions.md](decisions.
 - Deploy notifications — https://docs.netlify.com/deploy/deploy-notifications/
 - Password protection — https://docs.netlify.com/manage/security/secure-access-to-sites/password-protection/
 - Open-Meteo terms (per-IP limits, Netlify note) — https://open-meteo.com/en/terms
+- Redirects and rewrites (rule order, `status`, `force`) — https://docs.netlify.com/manage/routing/redirects/overview/ (read 2026-12-13)
+- Custom headers (`[[headers]]`, function responses excluded, no per-context headers) — https://docs.netlify.com/manage/routing/headers/ (read 2026-12-13)
+- Secrets Controller and secret scanning (a found secret fails the build; `SECRETS_SCAN_OMIT_KEYS`) — https://docs.netlify.com/build/environment-variables/secrets-controller/ and https://docs.netlify.com/manage/security/secret-scanning/ (read 2026-12-13)
+- Get started with functions (entry-file rule for subdirectories; no underscore rule stated) — https://docs.netlify.com/build/functions/get-started/ (read 2026-12-13)
+- Supabase side of D6: [ADR 0001](adr/0001-role-lookup-profiles-vs-custom-claims.md), [ADR 0002](adr/0002-shared-function-code-in-lib.md), `docs/06-supabase-auth.md`, `knowledge/supabase-auth-engineer/docs/` (API keys, JWKS)

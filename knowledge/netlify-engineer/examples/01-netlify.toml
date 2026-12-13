@@ -1,5 +1,8 @@
 # Beach Day netlify.toml (example). Owned by netlify-engineer; every change reviewed by security-engineer.
 # Secrets are NOT here: they live in Netlify env vars marked "Contains secret values".
+# D6: the four Supabase variables (VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL,
+# SUPABASE_PUBLISHABLE_KEY) are public by design, set in the Netlify UI as plain (non-secret) variables.
+# No Supabase secret-level key exists anywhere, in any context (D6: publishable key only).
 
 [build]
   command = "npm run build"
@@ -19,10 +22,26 @@
 [[headers]]
   for = "/*"
   [headers.values]
-    Content-Security-Policy = "default-src 'self'; connect-src 'self' https://api.open-meteo.com https://marine-api.open-meteo.com; img-src 'self' data:; style-src 'self'; script-src 'self'; manifest-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+    Content-Security-Policy = "default-src 'self'; connect-src 'self' https://api.open-meteo.com https://marine-api.open-meteo.com https://<project-ref>.supabase.co; img-src 'self' data:; style-src 'self'; script-src 'self'; manifest-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
     Referrer-Policy = "strict-origin-when-cross-origin"
     X-Content-Type-Options = "nosniff"
     Permissions-Policy = "geolocation=(), camera=(), microphone=()"
+
+# D6: the Supabase auth return pages are the SPA shell, served fresh. No static file exists at these paths.
+[[redirects]]
+  from = "/auth/callback"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/auth/reset"
+  to = "/index.html"
+  status = 200
+
+[[headers]]
+  for = "/auth/*"
+  [headers.values]
+    Cache-Control = "no-cache"
 
 [[headers]]
   for = "/manifest.webmanifest"
