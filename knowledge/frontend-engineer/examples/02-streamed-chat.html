@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Streamed chat — Beach Day example</title>
+<style>body{font:17px/1.45 system-ui;margin:16px} .msg{padding:10px 12px;border-radius:14px;background:#eef3f6;margin:8px 0} .typing{color:#3d5260}</style></head>
+<body>
+<main>
+  <h1>Agent Console</h1>
+  <!-- The log exists, empty, before any update (MDN: establish the live region first). -->
+  <div id="log" role="log" aria-live="polite" aria-relevant="additions" aria-label="Conversation"></div>
+  <!-- Streaming tokens render here for sighted users but are hidden from screen readers. -->
+  <div id="draft" class="msg typing" aria-hidden="true" hidden></div>
+</main>
+<script>
+  const log = document.getElementById("log"), draft = document.getElementById("draft");
+  let pending = "";
+  function appendSentence(text) { const p = document.createElement("p"); p.className = "msg"; p.textContent = text; log.append(p); }
+  // Called for every text delta from the SSE stream.
+  window.onDelta = (delta) => {
+    draft.hidden = false; draft.textContent += delta; pending += delta;
+    // Flush whole sentences to the live log so screen readers hear complete thoughts.
+    let m; while ((m = /^(.*?[.!?])(\s+|$)/s.exec(pending)) && m[0].length) { appendSentence(m[1].trim()); pending = pending.slice(m[0].length); }
+  };
+  window.onDone = () => { if (pending.trim()) appendSentence(pending.trim()); pending = ""; draft.hidden = true; draft.textContent = ""; };
+</script>
+</body></html>

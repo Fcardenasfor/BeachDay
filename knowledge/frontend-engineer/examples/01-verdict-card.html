@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"> <!-- never maximum-scale / user-scalable=no -->
+<title>Verdict card — Beach Day example</title>
+<style>
+  :root {
+    --bg-photo: linear-gradient(160deg, #0a6fa3, #57c1e8 55%, #f2dcb0);
+    --surface-glass: rgb(255 255 255 / 0.78);
+    --surface-solid: #ffffff;
+    --text: #0b1f2a;            /* 16.9:1 on white */
+    --text-secondary: #3d5260;  /* 8.2:1 on white */
+    --good: #0f6b3a; --fair: #8a5300; --poor: #a3262a;
+    --radius: 22px;
+    font: 17px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  body { margin: 0; min-height: 100vh; background: var(--bg-photo); color: var(--text);
+         padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 16px max(16px, env(safe-area-inset-left)); }
+  .glass { background: var(--surface-glass); -webkit-backdrop-filter: blur(20px) saturate(1.4); backdrop-filter: blur(20px) saturate(1.4);
+           border-radius: var(--radius); padding: 20px; transition: transform .2s ease; }
+  @supports not (backdrop-filter: blur(1px)) { .glass { background: var(--surface-solid); } }
+  @media (prefers-reduced-transparency: reduce) { .glass { background: var(--surface-solid); backdrop-filter: none; } }
+  @media (prefers-reduced-motion: reduce) { .glass { transition: none; } }
+  .card { min-height: 220px; } /* reserve space: no layout shift when data arrives */
+  .verdict { display: flex; align-items: center; gap: 10px; font-size: 1.75rem; font-weight: 700; margin: 0; }
+  .verdict svg { flex: none; }
+  .verdict[data-level="good"] { color: var(--good); }
+  .reasons { margin: 8px 0 0; padding-left: 1.2em; color: var(--text-secondary); }
+  .safety { font-size: .94rem; color: var(--text-secondary); margin-top: 12px; }
+  a { color: #064b73; }
+  button { min-height: 44px; min-width: 44px; padding: 0 18px; border-radius: 12px; border: 0; font: inherit; font-weight: 600; }
+  .primary { background: #064b73; color: #fff; }
+  .secondary { background: #e6eef3; color: var(--text); }
+  :focus-visible { outline: 3px solid #064b73; outline-offset: 2px; }
+  dialog { border: 0; border-radius: var(--radius); max-width: 22rem; }
+  dialog::backdrop { background: rgb(0 0 0 / 0.35); }
+  .row { display: flex; gap: 12px; justify-content: flex-end; }
+</style>
+</head>
+<body>
+<main>
+  <h1 style="color:#fff;text-shadow:0 1px 2px #0008">South Beach</h1>
+  <section class="glass card" aria-labelledby="today-h">
+    <h2 id="today-h" style="margin:0 0 6px;font-size:1rem;color:var(--text-secondary)">Today · Sun 13 Dec</h2>
+    <!-- The verdict is a word plus an icon; colour is never the only signal (WCAG 1.4.1). -->
+    <p class="verdict" data-level="good" role="status" aria-live="polite">
+      <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="currentColor"/><path d="M7 12.5l3 3 7-7" stroke="#fff" stroke-width="2.5" fill="none"/></svg>
+      Good
+    </p>
+    <p style="margin:4px 0 0">Best time 1 pm – 4 pm</p>
+    <ul class="reasons">
+      <li>Breezy: wind 20 mph, gusts to 27 mph</li>
+      <li>Surf roughness: waves about 4 ft</li>
+      <li>Water 78 °F</li>
+    </ul>
+    <p class="safety">Forecast guidance only. Check lifeguard flags and the
+      <a href="https://www.weather.gov/mfl/">NWS Surf Zone Forecast</a> before swimming.</p>
+    <button class="secondary" id="share" type="button">Share</button>
+  </section>
+
+  <dialog id="confirm" aria-labelledby="confirm-h">
+    <form method="dialog">
+      <h2 id="confirm-h" style="margin-top:0">Commit 3 files to main?</h2>
+      <p>Netlify will redeploy the site in about a minute.</p>
+      <div class="row">
+        <button class="secondary" value="cancel" autofocus>Cancel</button>
+        <button class="primary" value="approve">Commit</button>
+      </div>
+    </form>
+  </dialog>
+  <button class="primary" id="open-confirm" type="button" style="margin-top:16px">Approve changes…</button>
+  <p id="result" role="status" aria-live="polite"></p>
+</main>
+<script>
+  const dlg = document.getElementById("confirm");
+  document.getElementById("open-confirm").addEventListener("click", () => dlg.showModal());
+  dlg.addEventListener("close", () => { document.getElementById("result").textContent = dlg.returnValue === "approve" ? "Committing…" : "Cancelled. Nothing was committed."; });
+</script>
+</body>
+</html>

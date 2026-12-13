@@ -24,7 +24,7 @@ Source: open-meteo.com docs (read 2026-12-13); details in `docs/01-beach-day-sco
 - **Time zone offset** is fixed at request time (`utc_offset_seconds`), so DST changes inside the window aren't reflected. Use `timeformat=unixtime` or recompute.
 - **Grid cells:** forecast defaults to `cell_selection=land`, marine to `sea`. Near-shore beaches can resolve to cells some distance away, and marine arrays can contain **nulls**. Handle them as "unavailable", never as 0.
 - `precipitation_probability` comes from an ensemble at about 27 km resolution. Present it as a chance, not a certainty.
-- WMO weather codes: 95, 96 and 99 are thunderstorms. Codes 61 and above are rain or showers.
+- WMO weather codes: 95 (thunderstorm), 97 (heavy thunderstorm), 96 and 99 (with hail) are thunderstorms. Codes 96 and 99 come only from models with a hail forecast; all other models, including the US models, report 95 and 97, so a lightning check must include 97. Codes 61 and above are rain or showers.
 - Marine data is about 8 km resolution and "not suitable for coastal navigation". Never present it as a rip-current or safety forecast (D2).
 
 ## Terms and limits

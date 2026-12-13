@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Beach Day (test app)</title>
+<style>body{font:17px/1.4 system-ui;margin:16px;color:#0b1f2a} .verdict{font-size:1.75rem;font-weight:700} .err{color:#a3262a}</style></head>
+<body>
+<main>
+  <h1>South Beach</h1>
+  <p id="status" role="status" aria-live="polite">Loading forecast…</p>
+  <ul id="reasons"></ul>
+  <p>Forecast guidance only. Check lifeguard flags and the <a href="https://www.weather.gov/mfl/">NWS Surf Zone Forecast</a> before swimming.</p>
+  <button type="button" id="retry" hidden>Try Again</button>
+</main>
+<script type="module">
+  // Tiny stand-in for the real app: calls Open-Meteo from the browser (D1) and renders a verdict.
+  const F = "https://api.open-meteo.com/v1/forecast?latitude=25.78&longitude=-80.13&hourly=temperature_2m,wind_speed_10m,wind_gusts_10m,weather_code&timezone=America%2FNew_York&temperature_unit=fahrenheit&wind_speed_unit=mph&forecast_days=7";
+  const M = "https://marine-api.open-meteo.com/v1/marine?latitude=25.78&longitude=-80.13&hourly=wave_height&timezone=America%2FNew_York&forecast_days=7";
+  const status = document.getElementById("status"), reasons = document.getElementById("reasons"), retry = document.getElementById("retry");
+  async function load() {
+    status.textContent = "Loading forecast…"; retry.hidden = true; reasons.replaceChildren();
+    try {
+      const [f, m] = await Promise.all([F, M].map(async (u) => { const r = await fetch(u); const j = await r.json(); if (!r.ok || j.error) throw new Error(j.reason || r.status); return j; }));
+      const i = f.hourly.time.indexOf(f.hourly.time.find((t) => t.endsWith("T13:00")));
+      const storm = f.hourly.weather_code.slice(i - 4, i + 4).filter((c) => [95, 96, 97, 99].includes(c)).length >= 2;
+      const wave = m.hourly.wave_height[i];
+      status.textContent = storm ? "No — thunderstorms" : "Good";
+      status.className = "verdict";
+      const add = (t) => { const li = document.createElement("li"); li.textContent = t; reasons.append(li); };
+      add(`Wind ${Math.round(f.hourly.wind_speed_10m[i])} mph, gusts to ${Math.round(f.hourly.wind_gusts_10m[i])} mph`);
+      add(wave == null ? "Surf data unavailable" : `Surf roughness: waves about ${Math.round(wave * 3.28084)} ft`);
+    } catch {
+      status.textContent = "Can't load the forecast. Check your connection, then try again."; status.className = "err"; retry.hidden = false;
+    }
+  }
+  retry.addEventListener("click", load);
+  load();
+</script>
+</body></html>

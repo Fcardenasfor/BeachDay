@@ -36,12 +36,13 @@ Source: code.claude.com/docs/en/sub-agents and /skills (read 2026-12-13).
 ## Beach Day conventions
 - One agent per role in `docs/expert-roster.md`. Frontmatter order: `name`, `description`, `personality`, `model`, `color`, `tools`/`disallowedTools`, `skills`.
 - `description` gives the role and when to delegate, in 1–2 sentences. Name the paths it owns.
-- The body has these sections: Role, Owns, Responsibilities, How you work, Hand-off, Never.
+- The body has these sections: Role, Before you answer, Owns, Responsibilities, How you work, Hand-off, Never.
+- **Before you answer** tells the agent to read every file in `knowledge/<name>/` (docs and examples) first and to prefer it over memory. Every agent needs a `knowledge/<name>/` folder with sourced `docs/` and 2–3 passing `examples/` (see `knowledge/README.md`).
 - Least privilege: designers get no Bash. Experts get no Agent tool. Only the orchestrator can spawn agents.
 - Skills wiring must match the "Shared by" column in `docs/expert-roster.md` §3. Update both together.
 - **The Agent Console can never write `.claude/**`.** Agent and skill changes happen only in Claude Code sessions with human review.
 
 ## Validate
 - Parse every frontmatter as YAML, and check names, skills references and duplicates.
-- Run `claude plugin validate .claude/agents` (also checks skills) if available.
+- Run `claude plugin validate .claude/agents` and `.claude/skills`. It only **warns** on a missing `description` and passes a `name` with `:` or unparseable YAML in `tools`, so also run `node --experimental-strip-types knowledge/agent-builder/examples/03-eval/check-agents.ts`, which fails on those.
 - Run `claude --debug` and search for `does not recognize or apply` to catch mistyped fields.

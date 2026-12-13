@@ -1,0 +1,14 @@
+{
+  "buttons": ["Try Again", "Approve…", "Reject", "Commit", "Cancel", "Refresh Proposal", "Share", "Add to Home Screen"],
+  "alerts": [
+    { "title": "Commit 3 files to main?", "message": "The live site redeploys in about a minute. You can roll back from Netlify.", "buttons": ["Cancel", "Commit"] }
+  ],
+  "toolbarTitles": ["South Beach", "Week", "Beaches", "About", "Agent Console"],
+  "tabs": ["Today", "Week", "Beaches", "About"],
+  "messages": [
+    "Can't load the forecast. Check your connection, then try again.",
+    "Offline — showing forecast from 9:40 am",
+    "main changed since this proposal. Ask the agent to refresh it.",
+    "Forecast guidance only. Check lifeguard flags and the NWS Surf Zone Forecast before swimming."
+  ]
+}

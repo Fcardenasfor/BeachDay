@@ -12,6 +12,13 @@ Beach Day is an installable web app (PWA) on Netlify. You pick a South Florida b
 - `docs/README.md`: the index of the research docs (scoring, PWA, architecture, Agent Console, testing and accessibility).
 - `docs/expert-roster.md`: roles, file ownership, skills and phase gates.
 
+## Knowledge folders
+Every agent has `knowledge/<agent-name>/`:
+- `docs/` holds reference notes taken from the official documentation, each with its source link.
+- `examples/` holds two or three small worked examples that were run and pass.
+
+Each agent file has a **Before you answer** section: read every file in your knowledge folder first and prefer it over memory. `docs/decisions.md` still wins. Run all the examples with `cd knowledge && npm install && npm run verify`. `knowledge/README.md` is the index. `agent-builder` owns `knowledge/**`.
+
 ## The team
 The team is 13 project subagents in `.claude/agents/`. They share 23 project skills in `.claude/skills/<name>/SKILL.md`. Each agent preloads its skills through the `skills:` field in its frontmatter.
 

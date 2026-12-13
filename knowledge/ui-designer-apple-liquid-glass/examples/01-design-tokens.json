@@ -1,0 +1,54 @@
+{
+  "$comment": "Beach Day tokens (example). Light, dark and increased-contrast values for every colour (HIG Color, Dark Mode). Glass alpha values are checked against worst-case backdrops by 02-check-contrast.ts.",
+  "color": {
+    "light": {
+      "surface.base":      "#F4F8FB",
+      "surface.elevated":  "#FFFFFF",
+      "surface.glass":     "rgba(255,255,255,0.78)",
+      "label.primary":     "#0B1F2A",
+      "label.secondary":   "#3D5260",
+      "accent":            "#064B73",
+      "verdict.great":     "#0B5D33",
+      "verdict.good":      "#0F6B3A",
+      "verdict.fair":      "#8A5300",
+      "verdict.poor":      "#A3262A",
+      "verdict.no":        "#7A1D57"
+    },
+    "dark": {
+      "surface.base":      "#0B141A",
+      "surface.elevated":  "#16222B",
+      "surface.glass":     "rgba(22,34,43,0.86)",
+      "label.primary":     "#F2F6F8",
+      "label.secondary":   "#B4C3CC",
+      "accent":            "#7CC4EE",
+      "verdict.great":     "#6EDB9C",
+      "verdict.good":      "#7FD8A4",
+      "verdict.fair":      "#F2BE6B",
+      "verdict.poor":      "#FF9A9A",
+      "verdict.no":        "#F0A6D6"
+    },
+    "lightIncreasedContrast": {
+      "surface.glass":     "rgba(255,255,255,0.94)",
+      "label.secondary":   "#24343E"
+    },
+    "darkIncreasedContrast": {
+      "surface.glass":     "rgba(22,34,43,0.95)",
+      "label.secondary":   "#D3DEE4"
+    }
+  },
+  "worstCaseBackdrops": {
+    "$comment": "What can sit behind glass: hero photo extremes (bright sky/sand and deep water) plus pure white/black.",
+    "light": ["#FFFFFF", "#F2DCB0", "#57C1E8", "#0A6FA3", "#000000"],
+    "dark":  ["#FFFFFF", "#F2DCB0", "#57C1E8", "#0A6FA3", "#000000"]
+  },
+  "type": {
+    "body":     { "size": "1.0625rem", "weight": 400, "lineHeight": 1.4, "$comment": "17 px: HIG iOS default" },
+    "caption":  { "size": "0.8125rem", "weight": 500, "lineHeight": 1.35, "$comment": "13 px; never below 11 px (HIG minimum)" },
+    "verdict":  { "size": "1.75rem",   "weight": 700, "lineHeight": 1.15 },
+    "title":    { "size": "1.375rem",  "weight": 600, "lineHeight": 1.2 }
+  },
+  "glass": { "blur": "20px", "saturate": 1.4, "scrimOverBrightMedia": "rgba(0,0,0,0.35)" },
+  "radius": { "card": "22px", "control": "12px" },
+  "target": { "min": "44px", "spacingBezel": "12px", "spacingNoBezel": "24px" },
+  "motion": { "fast": "160ms", "standard": "240ms", "reduced": "fade only, 160ms" }
+}

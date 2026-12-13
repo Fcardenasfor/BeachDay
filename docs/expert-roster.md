@@ -13,7 +13,7 @@ Eleven roles were required. Two more were added (marked **added**) because no re
 | # | Agent (`name`) | Persona | Job (one line) | Suggested model | Owns (paths) |
 | --- | --- | --- | --- | --- | --- |
 | 1 | `orchestrator` | — | Runs the team. Turns goals into tasks, assigns them to the right expert, sequences the work, enforces the definition of done and reports progress to the project lead. | opus | `docs/plan/**`, task board |
-| 2 | `agent-builder` | — | Meta agent. Writes, reviews and improves the files in `.claude/agents`: prompts, tool access, model choice and personality, based on how each agent performs. | opus | `.claude/agents/**` (human-approved only) |
+| 2 | `agent-builder` | — | Meta agent. Writes, reviews and improves the files in `.claude/agents`: prompts, tool access, model choice and personality, based on how each agent performs. | opus | `.claude/agents/**`, `.claude/skills/**`, `knowledge/**` (human-approved only) |
 | 3 | `software-architect` | — | Owns the system design. Sets module boundaries, data flow, the repo layout, decision records and the technical standards every other agent builds to. | opus | `docs/adr/**`, `src/types/**` |
 | 4 | `open-meteo-integration` | — | Builds and maintains the Forecast and Marine API clients: request building, units and time zones, validation, caching, rate-limit etiquette and attribution. | sonnet | `src/openmeteo/**`, `tests/fixtures/openmeteo/**` |
 | 5 | `beach-scoring-analyst` **added** | — | Turns forecast data into an honest beach-day verdict. Owns the scoring model, its sourced thresholds and the safety wording. | opus | `src/scoring/**`, `data/beaches.json` |

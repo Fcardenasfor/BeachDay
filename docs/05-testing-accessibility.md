@@ -25,7 +25,7 @@ Rules for the agent team:
 
 The scoring module is pure, so tests are fast and exhaustive. Cover:
 
-- **Gates:** thunderstorm codes 95/96/99 in ≥ 2 window hours → "No"; gusts ≥ 32 mph → unusable hour; feels-like ≥ 105 °F → capped at Fair; waves ≥ 6 ft → capped at Fair.
+- **Gates:** thunderstorm codes 95/96/97/99 in ≥ 2 window hours → "No"; gusts ≥ 32 mph → unusable hour; feels-like ≥ 105 °F → capped at Fair; waves ≥ 6 ft → capped at Fair.
 - **Boundaries** of every band (e.g. wind exactly 12 / 13 / 24 / 25 mph; precipitation probability 10 / 70%).
 - **Window logic:** sunrise/sunset clipping; best 3-hour block; timezone handling around DST changes (fixtures with `utc_offset_seconds` −18000 and −14400).
 - **Missing data:** `null` values in Marine arrays (land cell), shorter marine horizon (8 days) than weather (16 days) → day shows "waves unavailable", not a crash.

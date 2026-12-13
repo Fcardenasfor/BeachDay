@@ -12,7 +12,7 @@ Sources and full threshold table: `docs/01-beach-day-scoring.md` §3.
 - **UV (EPA):** 0–2 Low, 3–5 Moderate, 6–7 High, 8–10 Very High, 11+ Extreme. A Miami summer midday is often 10–11. UV is an **advisory, not a score penalty**.
 - **Heat index (NOAA/NWS):** 80–89 °F caution (very warm), 90–104 extreme caution (hot), 105–129 danger (very hot), ≥ 130 extreme danger. Chart values assume shade; full sun can add up to 15 °F. Beach Day uses `apparent_temperature`. At ≥ 105 °F the verdict is capped at Fair.
 - **Wind (Beaufort, mph):** 8–12 gentle breeze, 13–18 moderate (sand starts blowing), 19–24 fresh, 25–31 strong, 32–38 near gale. Gusts ≥ 32 mph make the hour unusable.
-- **Lightning (NWS):** "When thunder roars, go indoors." Wait 30 minutes after the last thunder. WMO codes 95, 96 and 99 in ≥ 2 window hours mean the verdict is "No — thunderstorms".
+- **Lightning (NWS):** "When thunder roars, go indoors." Wait 30 minutes after the last thunder. WMO codes 95, 96, 97 and 99 in ≥ 2 window hours mean the verdict is "No — thunderstorms".
 - **Waves:** ≥ 6 ft caps the verdict at Fair (rough surf). Label this "surf roughness" only.
 
 ## What we never do (D2)

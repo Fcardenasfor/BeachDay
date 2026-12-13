@@ -57,7 +57,7 @@ Fields Beach Day needs:
 | `relative_humidity_2m` | hourly | % | for an optional NWS heat index |
 | `precipitation_probability` | hourly | % | chance of >0.1 mm in the *preceding* hour |
 | `precipitation` | hourly | inch | sum of the *preceding* hour |
-| `weather_code` | hourly | WMO code | 95 = thunderstorm, 96/99 = with hail (only some models); rain codes reflect the preceding hour |
+| `weather_code` | hourly | WMO code | 95 = thunderstorm, 97 = heavy thunderstorm, 96/99 = with hail (only models with a hail forecast; all others, including the US models, report 95 and 97); rain codes reflect the preceding hour |
 | `cloud_cover` | hourly | % | total cloud cover |
 | `wind_speed_10m` | hourly | mph | sustained wind at 10 m |
 | `wind_gusts_10m` | hourly | mph | max gust in the preceding hour |
@@ -155,7 +155,7 @@ All thresholds live in one config file (`src/scoring/config.ts`) so a product ag
 
 | Gate | Condition | Effect |
 | --- | --- | --- |
-| Lightning | `weather_code` ∈ {95, 96, 99} | Hour is unusable. If ≥ 2 window hours are unusable → day verdict **"No — thunderstorms"**. |
+| Lightning | `weather_code` ∈ {95, 96, 97, 99} | Hour is unusable. If ≥ 2 window hours are unusable → day verdict **"No — thunderstorms"**. |
 | Dangerous wind | `wind_gusts_10m` ≥ 32 mph (near gale) | Hour unusable. |
 | Dangerous heat | `apparent_temperature` ≥ 105 °F | Day verdict capped at **Fair**, with a heat warning. |
 | Big surf | `wave_height` ≥ 6 ft | Day verdict capped at **Fair** ("rough surf, swim only near lifeguards"). |
