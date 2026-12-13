@@ -13,6 +13,7 @@ All findings were checked against official documentation on **2026-12-13**. Each
 | 3 | [03-architecture.md](03-architecture.md) | Static Netlify site + Netlify Functions: layout, function limits, environment variables, Blobs, rate limiting, deploy pipeline. |
 | 4 | [04-agent-console.md](04-agent-console.md) | Agent Console: listing `.claude/agents`, chat through a Netlify Function, propose → Approve → commit → redeploy, security (password gate, fine-grained token, path allow-list, rate limits) and long jobs within Netlify's time limits. |
 | 5 | [05-testing-accessibility.md](05-testing-accessibility.md) | Test strategy (unit, contract, function, Playwright e2e) and WCAG 2.2 AA requirements with axe automation. |
+| — | [expert-roster.md](expert-roster.md) | The 13 expert agents to design, build, test, deploy and run Beach Day: one-line jobs, personas, ownership, and the shared skills matrix. |
 
 ## Key decisions (proposed)
 
