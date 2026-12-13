@@ -50,7 +50,7 @@ A service worker is **not** listed by MDN as an install requirement, but Beach D
 
 Notes:
 - `description` and `screenshots` are shown **in the Android install prompt only** (MDN), and make the prompt far more convincing.
-- Keep `start_url` inside `scope`. The Agent Console (`/console`) can stay inside the same scope; it is password-gated on the server side (see `04-agent-console.md`).
+- Keep `start_url` inside `scope`. The Agent Console (`/console`) can stay inside the same scope; it is gated by Supabase Auth plus the `super_admin` role, checked in every function (D6; see `04-agent-console.md` and `06-supabase-auth.md`). The auth return pages `/auth/callback` and `/auth/reset` also sit inside this scope (see §4.1).
 - Serve the manifest with `Content-Type: application/manifest+json` (Netlify `_headers` or `netlify.toml` headers).
 
 ### HTML head additions
@@ -110,10 +110,28 @@ Beach Day plan:
 | App shell (HTML, JS, CSS, icons, `beaches.json`) | Precache at install with a versioned cache name; cache-first. Bump the version on every deploy (build hash). |
 | Open-Meteo responses | Network-first with a short timeout (e.g. 4 s), fall back to the last cached response; UI shows "Updated N h ago". |
 | `/api/*` (Agent Console) | Network only. Never cache authenticated responses. |
+| Any `https://<project-ref>.supabase.co` request (Auth, `/rest/v1/profiles`) | Network only (D6). Do not call `respondWith`, so it is never cached. |
+| Navigations to `/auth/callback` and `/auth/reset` | Network only (D6). Never cached, and never answered with the cached-shell fallback (see §4.1). |
 
 Background features and their reach (from MDN):
 - **Push**: works on Chromium, Firefox, and iOS 16.4+ Home Screen apps. Needs a server to store subscriptions and send messages (a future "tell me when Saturday looks great" feature could use a Netlify Scheduled Function + Blobs).
 - **Background Sync / Periodic Background Sync / Background Fetch**: Chromium-only in practice. Treat as progressive enhancement; do not design features that depend on them.
+
+### 4.1 Auth and the service worker (D6)
+
+Beach Day uses Supabase Auth with the PKCE flow. The browser client must set `flowType: 'pkce'` explicitly, because supabase-js defaults to the implicit flow. Sign-in with Google and the password-reset email both return to the site with a one-time `?code=...` (valid 5 minutes, single use) on `/auth/callback` or `/auth/reset`. Source: `knowledge/supabase-auth-engineer/docs/pkce-and-redirect-urls.md`.
+
+Service worker rules:
+- **Never cache** `/api/**`, any response from `https://<project-ref>.supabase.co`, or a navigation to `/auth/callback` or `/auth/reset`. A cached auth page could replay a spent code or hold a token. Also never cache a response that sets cookies or carries auth.
+- The `fetch` handler returns early (no `respondWith`) for these requests, so the browser handles them normally. Match on `url.origin` and `url.pathname`, not on the query string.
+- Do not apply the offline "cached shell" fallback to `/auth/*`. Offline, show a short "You're offline. Connect to sign in." message instead.
+- Strip `code`, `state` and token parameters from any URL before it is stored or logged by the app (supabase-js removes them after the exchange; do not use them in cache keys).
+- The forecast app stays usable signed out and offline. Auth is needed only for the console.
+- The Supabase origin needs `connect-src` in the CSP (`netlify-engineer`). The service worker does not change that.
+
+Needs from `netlify-engineer`: `/auth/callback` and `/auth/reset` must be served by the app shell (a rewrite to `index.html`) and by the network, never from a stale deploy.
+
+**Installed iOS PWA and Google sign-in (device-test item, not yet verified).** In an iPhone Home Screen app, the redirect to Google and back may open in a system browser view or the system browser. The PKCE verifier is stored in the storage of the context that started sign-in, and an installed iOS web app has its own storage separate from Safari's (see §3). If the return lands in Safari, the code exchange fails because the verifier is missing. The return must land back in the installed app, with a session. Hold the result as an open item until it is tested on a real device. If it fails, fall back to email and password inside the installed app, or show the Google button only in the browser, and report back through the orchestrator. Do not weaken the PKCE flow.
 
 ---
 
@@ -143,6 +161,9 @@ Capacitor is "a cross-platform native runtime" that runs the same web app inside
 - [ ] Service worker registered; app shell loads with the network off; forecast shows cached data with a staleness label.
 - [ ] Android Chrome: install offered (browser menu and our button); installs as WebAPK; opens standalone.
 - [ ] iPhone Safari and Chrome: Add to Home Screen works; opens standalone; our instruction card hides in standalone mode.
+- [ ] Service worker never caches `/api/**`, `https://<project-ref>.supabase.co` responses, `/auth/callback` or `/auth/reset` (check Application → Cache Storage after a sign-in and a reset, D6).
+- [ ] Offline: signed-out forecast works; `/auth/*` shows the offline message, not a cached page.
+- [ ] Device test (iPhone, installed from Home Screen): Continue with Google returns into the installed app with a session; password reset link lands on `/auth/reset` and works. Also Android Chrome (WebAPK).
 - [ ] Lighthouse no longer audits PWAs (its PWA category was removed in Lighthouse 12 / Chrome 126), so use Chrome DevTools → Application → Manifest for warnings plus the manual checks above.
 
 ---
@@ -156,5 +177,6 @@ Capacitor is "a cross-platform native runtime" that runs the same web app inside
 - WebKit, Web Push for Web Apps on iOS and iPadOS (iOS 16.4) — https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/
 - web.dev, PWA installation / WebAPKs — https://web.dev/learn/pwa/installation
 - Chrome for Developers, Lighthouse PWA audits deprecated — https://developer.chrome.com/docs/lighthouse/pwa/installable-manifest
+- Supabase, PKCE flow and redirect URLs (via `knowledge/supabase-auth-engineer/docs/pkce-and-redirect-urls.md`) — https://supabase.com/docs/guides/auth/sessions/pkce-flow
 - Capacitor docs — https://capacitorjs.com/docs
 - PWABuilder — https://docs.pwabuilder.com/
