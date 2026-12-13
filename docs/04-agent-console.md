@@ -200,7 +200,9 @@ agent(scoring-scientist): lower gust gate to 30 mph
 Proposal: p_01J... approved in Agent Console
 ```
 
-**Safer variant (recommended once the team grows):** commit to a branch `agent/<proposal-id>` and open a PR (fine-grained permission "Pull requests: write"); Netlify builds a **Deploy Preview**; Approve then merges. This adds a preview check before production, at the cost of one more permission.
+**Decision D3 ([decisions.md](decisions.md)): Approve commits straight to `main`.** The variant below is kept only as a documented fallback.
+
+**PR variant (fallback, not in use):** commit to a branch `agent/<proposal-id>` and open a PR (fine-grained permission "Pull requests: write"); Netlify builds a **Deploy Preview**; Approve then merges. This adds a preview check before production, at the cost of one more permission.
 
 ---
 
@@ -225,7 +227,7 @@ Proposal: p_01J... approved in Agent Console
 - Every protected function verifies the HMAC and expiry first (shared `_lib/guard`), returns 401 otherwise.
 - Login rate limit: Netlify `rateLimit: { windowLimit: 5, windowSize: 60, aggregateBy: ["ip","domain"] }` plus a Blobs counter (e.g. 10 failures/hour per IP hash → 1 h lockout).
 - Allow paste and password managers in the login field (WCAG 2.2 SC 3.3.8 Accessible Authentication).
-- Optional extra layer on Pro: Netlify basic-auth/password protection for `/console/*` only (don't protect the public beach app).
+- Netlify's site password protection is Pro-only and is **not used** (Free plan, D4). The function-level gate above is the only gate.
 - Later upgrade: real identity (e.g. Netlify Identity or an OAuth provider) if more than one person approves.
 
 ### 4.3 GitHub fine-grained personal access token
@@ -238,12 +240,12 @@ Create it at GitHub → Settings → Developer settings → Personal access toke
 | --- | --- |
 | Resource owner | `fcardenasfor` |
 | Repository access | **Only select repositories → `beachday`** |
-| Permissions | **Contents: Read and write** (Metadata: read is added automatically). Add **Pull requests: write** only if using the PR variant. Nothing else. |
+| Permissions | **Contents: Read and write** (Metadata: read is added automatically). Nothing else (D3/D5: no Pull requests, no Workflows). |
 | Expiration | Set one (e.g. 90 days) and put a calendar reminder to rotate; GitHub also removes tokens unused for a year. |
 
 Notes: a PAT acts as the user who created it and stops working if that user loses access; GitHub suggests a **GitHub App** for long-lived integrations (scoped installation tokens, commits attributed to the app). Plan to move there if the project outgrows a single owner. If `main` gets branch protection requiring PRs, direct commits will fail; use the PR variant.
 
-Store it only as `GITHUB_TOKEN` in Netlify (Functions scope, secret, **production context only**).
+**Decision D5:** a fine-grained PAT is the chosen mechanism (not a GitHub App). Store it only as `GITHUB_TOKEN` in Netlify, marked secret, set for the **production context only**. Functions scope would be better but needs Pro, and the site is on Free (D4).
 
 ### 4.4 Path allow-list and content checks
 

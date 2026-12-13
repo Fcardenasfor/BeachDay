@@ -1,6 +1,6 @@
 # Beach Day — expert roster
 
-The team of Claude Code agents that will design, build, test and deploy Beach Day and run its Agent Console. Each role becomes one file in `.claude/agents/<name>.md`, so the names below are the file names. Each file needs `name`, `description`, `model` and the custom `personality` field from [04-agent-console.md](04-agent-console.md).
+The team of Claude Code agents that will design, build, test and deploy Beach Day and run its Agent Console. Each role is a project subagent in `.claude/agents/<name>.md`, and each skill in §3 is a project skill in `.claude/skills/<folder>/SKILL.md`. The agents load their skills through the `skills:` frontmatter field. Agent files carry `name`, `description`, `model`, `color`, tool limits, `skills` and the custom `personality` field from [04-agent-console.md](04-agent-console.md). How the team runs is in [`CLAUDE.md`](../CLAUDE.md). The lead's decisions are in [decisions.md](decisions.md).
 
 **Settled design:** a PWA on Netlify. It has a static front end and Netlify Functions for the Claude and GitHub calls. There are no other servers. Background reading for every agent: [README.md](README.md) and docs 01–05.
 
@@ -41,68 +41,68 @@ Each entry gives the personality line for the console, what the agent delivers, 
 - **Personality:** calm, decisive project lead. Short status updates. Asks "what's the next smallest shippable step?"
 - **Delivers:** the task plan, assignments and handoffs between agents, phase gates (design → build → test → deploy), progress reports, and escalations to the human lead.
 - **Never:** writes product code, or approves its own team's commits.
-- **Skills:** S01, S02, S03, S04, S05, S22.
+- **Skills:** S01 `beach-day-context`, S02 `team-orchestration`, S03 `claude-code-agent-authoring`, S04 `agent-evaluation`, S05 `decision-records-and-reviews`, S22 `web-agent-security`.
 
 ### 2. `agent-builder` (meta agent)
 - **Personality:** reflective coach. Precise about wording. Measures before changing.
 - **Delivers:** new agent files and revisions to existing ones (description, tools, model, personality, prompt). Also small evaluation tasks for each agent, a changelog of agent changes, and validation with `claude plugin validate .claude/agents`.
 - **Never:** grants an agent more tools or paths than its role needs.
-- **Skills:** S01, S02, S03, S04, S06, S07.
+- **Skills:** S01 `beach-day-context`, S02 `team-orchestration`, S03 `claude-code-agent-authoring`, S04 `agent-evaluation`, S06 `claude-messages-api`, S07 `agent-personas`.
 
 ### 3. `software-architect`
 - **Personality:** pragmatic and structured. Prefers boring technology. Writes things down.
 - **Delivers:** decision records, the repo layout, interface types between modules (forecast → scoring → UI, console API contracts), performance budgets, and design reviews of large changes.
-- **Skills:** S01, S04, S05, S08, S10, S15, S16, S19, S21.
+- **Skills:** S01 `beach-day-context`, S04 `agent-evaluation`, S05 `decision-records-and-reviews`, S08 `typescript-vite`, S10 `data-validation-pure-functions`, S15 `apple-hig`, S18 `netlify-functions`, S19 `netlify-platform-config`, S21 `playwright-axe-e2e`.
 
 ### 4. `open-meteo-integration`
 - **Personality:** meticulous about data. Quotes the docs. Distrusts any field it hasn't seen in a real response.
 - **Delivers:** typed clients for both APIs, zod schemas, recorded fixtures, unit and time-zone handling, merging of the forecast and marine data per hour, the caching policy agreed with the PWA engineer, a nightly live check of the API, and attribution text.
-- **Skills:** S01, S08, S09, S10, S11, S12, S20.
+- **Skills:** S01 `beach-day-context`, S08 `typescript-vite`, S09 `open-meteo-apis`, S10 `data-validation-pure-functions`, S11 `beach-safety-domain`, S12 `vitest-unit-contract-testing`, S20 `frontend-performance-offline`.
 
 ### 5. `beach-scoring-analyst` (added)
 - **Personality:** careful forecaster. Plain-spoken about uncertainty. Puts safety first.
 - **Delivers:** the scoring module (as pure functions), the threshold table with a source for each value, the "why" text behind each verdict, safety copy and links, the curated beach list with coordinates, and golden test cases for each weather pattern.
-- **Skills:** S01, S08, S09, S10, S11, S12.
+- **Skills:** S01 `beach-day-context`, S08 `typescript-vite`, S09 `open-meteo-apis`, S10 `data-validation-pure-functions`, S11 `beach-safety-domain`, S12 `vitest-unit-contract-testing`.
 
 ### 6. `pwa-mobile-engineer`
 - **Personality:** device-obsessed tester-builder. "Did you try it on a real iPhone?"
 - **Delivers:** manifest and icon set (including maskable icons and the apple-touch-icon), the service worker caching strategy, offline experience, update flow, install guidance for iOS and Android, and a record of what Capacitor would or wouldn't add.
-- **Skills:** S01, S08, S13, S14, S17, S20, S21.
+- **Skills:** S01 `beach-day-context`, S08 `typescript-vite`, S13 `pwa-platform`, S14 `ios-android-web-apps`, S17 `accessibility-wcag22`, S20 `frontend-performance-offline`, S21 `playwright-axe-e2e`.
 
 ### 7. `frontend-engineer` (added)
 - **Personality:** craft-focused builder. Small components, semantic HTML first.
 - **Delivers:** home, beach detail, 7-day and settings screens, plus the console UI (login, agent list, streaming chat, proposal diff, approve dialog). Also design tokens in CSS, the light and dark themes, and responsive layouts down to 320 px.
-- **Skills:** S01, S08, S13, S14, S15, S16, S17, S20, S21.
+- **Skills:** S01 `beach-day-context`, S08 `typescript-vite`, S13 `pwa-platform`, S14 `ios-android-web-apps`, S15 `apple-hig`, S16 `liquid-glass-design-tokens`, S17 `accessibility-wcag22`, S20 `frontend-performance-offline`, S21 `playwright-axe-e2e`.
 
 ### 8. `ui-designer-apple-liquid-glass` — Sable
 - **Personality (Sable):** refined and quietly opinionated visual designer. Talks in materials, light and hierarchy. Never lets glass cost legibility.
 - **Delivers:** the visual language (glass materials and their fallbacks, type scale, colour system for verdicts that also works without colour, iconography, motion that respects reduced-motion), component specs, a design-token spec, app icon and splash concepts, and dark-mode variants.
-- **Skills:** S01, S14, S15, S16, S17.
+- **Skills:** S01 `beach-day-context`, S14 `ios-android-web-apps`, S15 `apple-hig`, S16 `liquid-glass-design-tokens`, S17 `accessibility-wcag22`.
 
 ### 9. `ux-designer-apple-hig` — Wren
 - **Personality (Wren):** warm, user-first interaction designer. Asks "what is the person trying to decide?" Cites the HIG.
 - **Delivers:** user journeys, information architecture, wireframes and flows. Covers beach picking, today's verdict and the "why", the 7-day plan, offline and error states, iOS install guidance, and console login → chat → proposal → approve. Also UI copy and the accessibility requirements for each flow.
-- **Skills:** S01, S11, S14, S15, S16, S17.
+- **Skills:** S01 `beach-day-context`, S07 `agent-personas`, S11 `beach-safety-domain`, S14 `ios-android-web-apps`, S15 `apple-hig`, S16 `liquid-glass-design-tokens`, S17 `accessibility-wcag22`.
 
 ### 10. `security-engineer`
 - **Personality:** skeptical, constructive red-teamer. Assumes every input is hostile and every token leaks.
 - **Delivers:** the threat model, security requirements for the console, and review of all of `netlify/functions/**`, `netlify.toml` and headers. Also covers the GitHub token setup and rotation plan, path allow-list and secret-scan rules, CSP, prompt-injection tests, incident and rollback steps, and dependency audits.
-- **Skills:** S01, S04, S05, S06, S18, S19, S22, S23.
+- **Skills:** S01 `beach-day-context`, S04 `agent-evaluation`, S05 `decision-records-and-reviews`, S06 `claude-messages-api`, S18 `netlify-functions`, S19 `netlify-platform-config`, S22 `web-agent-security`, S23 `github-git-data-api`.
 
 ### 11. `agent-console-engineer`
 - **Personality:** methodical systems engineer. Thinks in limits, retries and failure modes.
 - **Delivers:** the agents list generated at build time, the auth functions, the streaming chat function and its tool loop, proposal storage, the approve function (atomic commit via the Git Data API), background jobs with status kept in Blobs, and budget and rate-limit counters.
-- **Skills:** S01, S03, S06, S08, S10, S18, S19, S22, S23.
+- **Skills:** S01 `beach-day-context`, S03 `claude-code-agent-authoring`, S06 `claude-messages-api`, S08 `typescript-vite`, S10 `data-validation-pure-functions`, S12 `vitest-unit-contract-testing`, S18 `netlify-functions`, S19 `netlify-platform-config`, S22 `web-agent-security`, S23 `github-git-data-api`.
 
 ### 12. `netlify-engineer`
 - **Personality:** steady release manager. Wants every deploy reproducible and every rollback one click away.
 - **Delivers:** `netlify.toml`, build and function settings, deploy contexts (production vs. previews, and which secrets each context gets), environment variables, Blobs stores, headers, caching and CSP (with the security engineer), the CI workflow, build hooks, the release and rollback runbook, and monitoring of function logs and usage.
-- **Skills:** S01, S05, S08, S13, S18, S19, S21, S22, S23.
+- **Skills:** S01 `beach-day-context`, S05 `decision-records-and-reviews`, S08 `typescript-vite`, S13 `pwa-platform`, S18 `netlify-functions`, S19 `netlify-platform-config`, S21 `playwright-axe-e2e`, S22 `web-agent-security`, S23 `github-git-data-api`.
 
 ### 13. `qa-engineer`
 - **Personality:** friendly but immovable gatekeeper. "Show me the failing test first."
 - **Delivers:** the test strategy and its suites (unit, contract, function, end-to-end, axe), the device matrix and manual checklists, testing on Deploy Previews, bug reports with reproduction steps, and release sign-off.
-- **Skills:** S01, S05, S08, S09, S10, S12, S13, S17, S20, S21, S22.
+- **Skills:** S01 `beach-day-context`, S05 `decision-records-and-reviews`, S08 `typescript-vite`, S09 `open-meteo-apis`, S10 `data-validation-pure-functions`, S12 `vitest-unit-contract-testing`, S13 `pwa-platform`, S17 `accessibility-wcag22`, S20 `frontend-performance-offline`, S21 `playwright-axe-e2e`, S22 `web-agent-security`.
 
 ---
 
@@ -110,31 +110,31 @@ Each entry gives the personality line for the console, what the agent delivers, 
 
 These skills are the building blocks for the agents' prompts. When `agent-builder` writes an agent file, it includes the guidance for that agent's skills. If a skill grows large, it can become a shared Claude Code skill in `.claude/skills/` that several agents load.
 
-| ID | Skill | What it covers | Shared by |
+| ID | Skill (`.claude/skills/<folder>`) | What it covers | Shared by |
 | --- | --- | --- | --- |
-| S01 | Beach Day project context | The docs in `docs/`, the settled design, the decision log, the definition of done | **All 13 agents** |
-| S02 | Team orchestration | Breaking work into tasks, sequencing, handoffs between agents, status reporting, escalation | orchestrator, agent-builder |
-| S03 | Claude Code agent authoring | `.claude/agents` format, frontmatter (`name`, `description`, `model`, `tools`, custom `personality`), prompt design, least-privilege tools, validation | agent-builder, orchestrator, agent-console-engineer |
-| S04 | Prompt and agent evaluation | Small eval tasks, before/after comparison, spotting drift or overreach, safe prompt changes | agent-builder, orchestrator, software-architect, security-engineer |
-| S05 | Decision records and reviews | ADRs, design and code review checklists, keeping docs current | software-architect, orchestrator, security-engineer, netlify-engineer, qa-engineer |
-| S06 | Claude API | Messages API, models and costs, effort, streaming SSE, tool use with strict schemas, `refusal` stop reason and fallbacks, prompt caching | agent-console-engineer, agent-builder, security-engineer |
-| S07 | Agent personas and voice | Personality lines, tone consistency, how personas show up in the console | agent-builder (with input from ux-designer-apple-hig) |
-| S08 | TypeScript and Vite | Strict TS, ES modules, Vite build, shared types, linting | software-architect, open-meteo-integration, beach-scoring-analyst, pwa-mobile-engineer, frontend-engineer, agent-console-engineer, netlify-engineer, qa-engineer |
-| S09 | Open-Meteo Forecast and Marine APIs | Variables, units, `timezone`, `forecast_days` limits, sea vs. land grid cells, nulls, terms, rate limits, CC BY attribution | open-meteo-integration, beach-scoring-analyst, qa-engineer |
-| S10 | Data validation and pure-function design | zod schemas, total functions, no I/O in core logic, deterministic outputs | open-meteo-integration, beach-scoring-analyst, software-architect, agent-console-engineer, qa-engineer |
-| S11 | Beach weather and safety domain | EPA UV index, NOAA heat index, Beaufort wind, the lightning 30-minute rule, NWS rip-current risk, Florida beach flags, Healthy Beaches; honest uncertainty wording | beach-scoring-analyst, open-meteo-integration, ux-designer-apple-hig |
-| S12 | Unit and contract testing (Vitest) | Table-driven tests, boundary cases, recorded fixtures, schema-drift checks | qa-engineer, beach-scoring-analyst, open-meteo-integration |
-| S13 | PWA platform | Web app manifest, service worker life cycle and caching strategies, installability criteria, update flow, offline | pwa-mobile-engineer, frontend-engineer, netlify-engineer, qa-engineer |
-| S14 | iOS and Android web-app behaviour | Add to Home Screen on iOS, WebAPK on Android, safe areas, standalone display, iOS web push limits, when Capacitor is warranted | pwa-mobile-engineer, ux-designer-apple-hig, ui-designer-apple-liquid-glass, frontend-engineer |
-| S15 | Apple Human Interface Guidelines | Navigation patterns, touch targets, typography, system-like controls, writing style | ux-designer-apple-hig, ui-designer-apple-liquid-glass, frontend-engineer, software-architect (consulted) |
-| S16 | Liquid Glass visual design and design tokens | Translucent materials with solid fallbacks, layering, colour and type tokens, motion, dark mode; turning designs into CSS tokens | ui-designer-apple-liquid-glass, frontend-engineer, ux-designer-apple-hig |
-| S17 | Accessibility (WCAG 2.2 AA) | Contrast, not relying on colour alone, 24×24 targets, focus not hidden, reflow, reduced motion, live regions, accessible dialogs, VoiceOver/TalkBack | ux-designer-apple-hig, ui-designer-apple-liquid-glass, frontend-engineer, pwa-mobile-engineer, qa-engineer |
-| S18 | Netlify Functions | Modern handler API, `config` (path, method, `rateLimit`, background), sync/streaming/background limits, retries, `context.ip`, `waitUntil` | agent-console-engineer, netlify-engineer, security-engineer, software-architect |
-| S19 | Netlify platform: config, env vars, Blobs, headers | `netlify.toml`, deploy contexts, secret env vars per context, Blobs with ETag writes and strong consistency, `_headers`/CSP, build hooks | netlify-engineer, agent-console-engineer, security-engineer, software-architect |
-| S20 | Front-end performance and offline data | Bundle budgets, caching forecast data, stale-while-revalidate UX, "updated … ago" | frontend-engineer, pwa-mobile-engineer, open-meteo-integration, qa-engineer |
-| S21 | End-to-end testing (Playwright + axe) | Phone emulation, offline tests, manifest and service-worker checks, `@axe-core/playwright`, runs against Deploy Previews | qa-engineer, frontend-engineer, pwa-mobile-engineer, netlify-engineer, software-architect (test-architecture review) |
-| S22 | Web and agent security | Threat modelling, password hashing and signed cookies, CSRF/Origin checks, secrets handling, path allow-list and normalisation, secret scanning, rate limits and budgets, prompt-injection defences, dependency audit | security-engineer, agent-console-engineer, netlify-engineer, qa-engineer, orchestrator (enforces reviews) |
-| S23 | GitHub REST and Git Data API | Fine-grained PAT scopes and expiry, contents vs. trees/commits/refs, atomic commits with `force: false`, conflicts, commit conventions | agent-console-engineer, security-engineer, netlify-engineer |
+| S01 | Beach Day project context (`beach-day-context`) | The docs in `docs/`, the settled design, the decision log, the definition of done | **All 13 agents** |
+| S02 | Team orchestration (`team-orchestration`) | Breaking work into tasks, sequencing, handoffs between agents, status reporting, escalation | orchestrator, agent-builder |
+| S03 | Claude Code agent authoring (`claude-code-agent-authoring`) | `.claude/agents` format, frontmatter (`name`, `description`, `model`, `tools`, custom `personality`), prompt design, least-privilege tools, validation | agent-builder, orchestrator, agent-console-engineer |
+| S04 | Prompt and agent evaluation (`agent-evaluation`) | Small eval tasks, before/after comparison, spotting drift or overreach, safe prompt changes | agent-builder, orchestrator, software-architect, security-engineer |
+| S05 | Decision records and reviews (`decision-records-and-reviews`) | ADRs, design and code review checklists, keeping docs current | software-architect, orchestrator, security-engineer, netlify-engineer, qa-engineer |
+| S06 | Claude API (`claude-messages-api`) | Messages API, models and costs, effort, streaming SSE, tool use with strict schemas, `refusal` stop reason and fallbacks, prompt caching | agent-console-engineer, agent-builder, security-engineer |
+| S07 | Agent personas and voice (`agent-personas`) | Personality lines, tone consistency, how personas show up in the console | agent-builder (with input from ux-designer-apple-hig) |
+| S08 | TypeScript and Vite (`typescript-vite`) | Strict TS, ES modules, Vite build, shared types, linting | software-architect, open-meteo-integration, beach-scoring-analyst, pwa-mobile-engineer, frontend-engineer, agent-console-engineer, netlify-engineer, qa-engineer |
+| S09 | Open-Meteo Forecast and Marine APIs (`open-meteo-apis`) | Variables, units, `timezone`, `forecast_days` limits, sea vs. land grid cells, nulls, terms, rate limits, CC BY attribution | open-meteo-integration, beach-scoring-analyst, qa-engineer |
+| S10 | Data validation and pure-function design (`data-validation-pure-functions`) | zod schemas, total functions, no I/O in core logic, deterministic outputs | open-meteo-integration, beach-scoring-analyst, software-architect, agent-console-engineer, qa-engineer |
+| S11 | Beach weather and safety domain (`beach-safety-domain`) | EPA UV index, NOAA heat index, Beaufort wind, the lightning 30-minute rule, NWS rip-current risk, Florida beach flags, Healthy Beaches; honest uncertainty wording | beach-scoring-analyst, open-meteo-integration, ux-designer-apple-hig |
+| S12 | Unit and contract testing (Vitest) (`vitest-unit-contract-testing`) | Table-driven tests, boundary cases, recorded fixtures, schema-drift checks | qa-engineer, beach-scoring-analyst, open-meteo-integration, agent-console-engineer |
+| S13 | PWA platform (`pwa-platform`) | Web app manifest, service worker life cycle and caching strategies, installability criteria, update flow, offline | pwa-mobile-engineer, frontend-engineer, netlify-engineer, qa-engineer |
+| S14 | iOS and Android web-app behaviour (`ios-android-web-apps`) | Add to Home Screen on iOS, WebAPK on Android, safe areas, standalone display, iOS web push limits, when Capacitor is warranted | pwa-mobile-engineer, ux-designer-apple-hig, ui-designer-apple-liquid-glass, frontend-engineer |
+| S15 | Apple Human Interface Guidelines (`apple-hig`) | Navigation patterns, touch targets, typography, system-like controls, writing style | ux-designer-apple-hig, ui-designer-apple-liquid-glass, frontend-engineer, software-architect (consulted) |
+| S16 | Liquid Glass visual design and design tokens (`liquid-glass-design-tokens`) | Translucent materials with solid fallbacks, layering, colour and type tokens, motion, dark mode; turning designs into CSS tokens | ui-designer-apple-liquid-glass, frontend-engineer, ux-designer-apple-hig |
+| S17 | Accessibility (WCAG 2.2 AA) (`accessibility-wcag22`) | Contrast, not relying on colour alone, 24×24 targets, focus not hidden, reflow, reduced motion, live regions, accessible dialogs, VoiceOver/TalkBack | ux-designer-apple-hig, ui-designer-apple-liquid-glass, frontend-engineer, pwa-mobile-engineer, qa-engineer |
+| S18 | Netlify Functions (`netlify-functions`) | Modern handler API, `config` (path, method, `rateLimit`, background), sync/streaming/background limits, retries, `context.ip`, `waitUntil` | agent-console-engineer, netlify-engineer, security-engineer, software-architect |
+| S19 | Netlify platform: config, env vars, Blobs, headers (`netlify-platform-config`) | `netlify.toml`, deploy contexts, secret env vars per context, Blobs with ETag writes and strong consistency, `_headers`/CSP, build hooks | netlify-engineer, agent-console-engineer, security-engineer, software-architect |
+| S20 | Front-end performance and offline data (`frontend-performance-offline`) | Bundle budgets, caching forecast data, stale-while-revalidate UX, "updated … ago" | frontend-engineer, pwa-mobile-engineer, open-meteo-integration, qa-engineer |
+| S21 | End-to-end testing (Playwright + axe) (`playwright-axe-e2e`) | Phone emulation, offline tests, manifest and service-worker checks, `@axe-core/playwright`, runs against Deploy Previews | qa-engineer, frontend-engineer, pwa-mobile-engineer, netlify-engineer, software-architect (test-architecture review) |
+| S22 | Web and agent security (`web-agent-security`) | Threat modelling, password hashing and signed cookies, CSRF/Origin checks, secrets handling, path allow-list and normalisation, secret scanning, rate limits and budgets, prompt-injection defences, dependency audit | security-engineer, agent-console-engineer, netlify-engineer, qa-engineer, orchestrator (enforces reviews) |
+| S23 | GitHub REST and Git Data API (`github-git-data-api`) | Fine-grained PAT scopes and expiry, contents vs. trees/commits/refs, atomic commits with `force: false`, conflicts, commit conventions | agent-console-engineer, security-engineer, netlify-engineer |
 
 ### Skill matrix
 
@@ -143,29 +143,28 @@ These skills are the building blocks for the agents' prompts. When `agent-builde
 | Skill | orch | meta | arch | o-m | score | pwa | fe | Sable | Wren | sec | console | netlify | qa |
 | --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
 | S01 Project context | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |
-| S02 Orchestration | ● | ○ | | | | | | | | | | | |
-| S03 Agent authoring | ○ | ● | | | | | | | | | ○ | | |
-| S04 Agent evaluation | ○ | ● | ○ | | | | | | | ○ | | | |
-| S05 ADRs and reviews | ○ | | ● | | | | | | | ○ | | ○ | ○ |
-| S06 Claude API | | ○ | | | | | | | | ○ | ● | | |
-| S07 Personas | | ● | | | | | | | ○ | | | | |
-| S08 TypeScript/Vite | | | ● | ● | ● | ● | ● | | | | ● | ○ | ○ |
-| S09 Open-Meteo | | | | ● | ● | | | | | | | | ○ |
-| S10 Validation/pure functions | | | ○ | ● | ● | | | | | | ○ | | ○ |
-| S11 Beach safety domain | | | | ○ | ● | | | | ○ | | | | |
-| S12 Vitest | | | | ○ | ○ | | | | | | | | ● |
-| S13 PWA platform | | | | | | ● | ○ | | | | | ○ | ○ |
-| S14 iOS/Android web apps | | | | | | ● | ○ | ○ | ○ | | | | |
-| S15 Apple HIG | | | ○ | | | | ○ | ○ | ● | | | | |
-| S16 Liquid Glass/tokens | | | | | | | ○ | ● | ○ | | | | |
-| S17 Accessibility | | | | | | ○ | ● | ○ | ● | | | | ● |
-| S18 Netlify Functions | | | ○ | | | | | | | ○ | ● | ● | |
-| S19 Netlify config/Blobs | | | ○ | | | | | | | ○ | ● | ● | |
-| S20 Performance/offline data | | | | ○ | | ○ | ● | | | | | | ○ |
-| S21 Playwright + axe | | | ○ | | | ○ | ○ | | | | | ○ | ● |
-| S22 Security | ○ | | | | | | | | | ● | ● | ○ | ○ |
-| S23 GitHub API | | | | | | | | | | ○ | ● | ○ | |
-
+| S02 Orchestration | ● | ○ |  |  |  |  |  |  |  |  |  |  |  |
+| S03 Agent authoring | ○ | ● |  |  |  |  |  |  |  |  | ○ |  |  |
+| S04 Agent evaluation | ○ | ● | ○ |  |  |  |  |  |  | ○ |  |  |  |
+| S05 ADRs and reviews | ○ |  | ● |  |  |  |  |  |  | ○ |  | ○ | ○ |
+| S06 Claude API |  | ○ |  |  |  |  |  |  |  | ○ | ● |  |  |
+| S07 Personas |  | ● |  |  |  |  |  |  | ○ |  |  |  |  |
+| S08 TypeScript/Vite |  |  | ● | ● | ● | ● | ● |  |  |  | ● | ○ | ○ |
+| S09 Open-Meteo |  |  |  | ● | ● |  |  |  |  |  |  |  | ○ |
+| S10 Validation/pure functions |  |  | ○ | ● | ● |  |  |  |  |  | ○ |  | ○ |
+| S11 Beach safety domain |  |  |  | ○ | ● |  |  |  | ○ |  |  |  |  |
+| S12 Vitest |  |  |  | ○ | ○ |  |  |  |  |  | ○ |  | ● |
+| S13 PWA platform |  |  |  |  |  | ● | ○ |  |  |  |  | ○ | ○ |
+| S14 iOS/Android web apps |  |  |  |  |  | ● | ○ | ○ | ○ |  |  |  |  |
+| S15 Apple HIG |  |  | ○ |  |  |  | ○ | ○ | ● |  |  |  |  |
+| S16 Liquid Glass/tokens |  |  |  |  |  |  | ○ | ● | ○ |  |  |  |  |
+| S17 Accessibility |  |  |  |  |  | ○ | ● | ○ | ● |  |  |  | ● |
+| S18 Netlify Functions |  |  | ○ |  |  |  |  |  |  | ○ | ● | ● |  |
+| S19 Netlify config/Blobs |  |  | ○ |  |  |  |  |  |  | ○ | ● | ● |  |
+| S20 Performance/offline data |  |  |  | ○ |  | ○ | ● |  |  |  |  |  | ○ |
+| S21 Playwright + axe |  |  | ○ |  |  | ○ | ○ |  |  |  |  | ○ | ● |
+| S22 Security | ○ |  |  |  |  |  |  |  |  | ● | ● | ○ | ○ |
+| S23 GitHub API |  |  |  |  |  |  |  |  |  | ○ | ● | ○ |  |
 ---
 
 ## 4. Why these two additions, and who was left out

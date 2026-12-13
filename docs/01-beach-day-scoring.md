@@ -132,7 +132,7 @@ The directory where this API was found (https://mcp-api.netlify.app/) gives the 
 1. **Score the hours people are at the beach**, not the 24-hour day. Default window: 9:00–17:00 local, clipped to sunrise+1 h … sunset−1 h. Also compute the best 3-hour block to show "Best time: 10 am – 1 pm".
 2. **Safety gates first, comfort score second.** A hazard caps the verdict regardless of how nice the rest is.
 3. **Explain every verdict** with the top factors; never show a bare number.
-4. **Don't pretend to issue official warnings.** Rip current risk, flags and water quality come from NWS / lifeguards / Florida DOH. We link to them and label our wave factor as "surf roughness", not "rip current risk".
+4. **Don't pretend to issue official warnings.** Rip current risk, flags and water quality come from NWS / lifeguards / Florida DOH. We link to them and label our wave factor as "surf roughness", not "rip current risk". **Decision D2 ([decisions.md](decisions.md)):** there is no rip-current proxy of any kind. Never derive a rip-current estimate from waves, swell or wind; link to the NWS Miami Surf Zone Forecast instead.
 5. **Keep the scoring a pure function** (`score(beach, weather, marine, now) → result`) in `src/scoring/` so it is unit-tested and shared by the UI and any agent.
 
 ### 3.2 Thresholds and where they come from

@@ -161,7 +161,7 @@ Enforcement may lag up to ~10 s after a client crosses the threshold, so keep an
 
 - Set them in the **Netlify UI / CLI / API**, not in `netlify.toml` (the docs recommend this to keep sensitive values out of the repository; `netlify.toml` values also override UI values).
 - Mark them **"Contains secret values"** (Secrets Controller).
-- Restrict **scope to Functions** (scopes are a Pro/Enterprise feature). On other plans, make sure the build never prints or embeds them.
+- Restrict **scope to Functions** (scopes are a Pro/Enterprise feature). **Beach Day is on the Free plan (D4)**, so scopes are not available: secrets are also visible to the build. The build must never print or embed them.
 - Use different values per **deploy context** if Deploy Previews should use a separate low-budget Claude key or no GitHub token at all (recommended: Deploy Previews get **no** `GITHUB_TOKEN`, so preview builds can never commit).
 - Values ≤ 5,000 characters; keys alphanumeric + underscore, starting with a letter.
 - Never prefix a secret with `VITE_` (Vite inlines `VITE_*` variables into the browser bundle).
@@ -210,7 +210,7 @@ Stores:
 
 ---
 
-## 7. Plan/pricing assumptions to confirm with the owner
+## 7. Plan features (decision D4: Netlify Free plan)
 
 | Feature | Plan per docs |
 | --- | --- |
@@ -219,7 +219,7 @@ Stores:
 | Env var scopes | Pro, Enterprise |
 | Site password protection / basic auth via headers | Pro, Enterprise |
 
-The design does not depend on Pro: the console password gate is implemented in our functions (see `04-agent-console.md`).
+Decided: Beach Day stays on the **Free** plan for now ([decisions.md](decisions.md), D4). The design does not depend on Pro: the console password gate is implemented in our functions (see `04-agent-console.md`).
 
 ---
 

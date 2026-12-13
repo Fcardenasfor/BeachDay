@@ -13,6 +13,7 @@ All findings were checked against official documentation on **2026-12-13**. Each
 | 3 | [03-architecture.md](03-architecture.md) | Static Netlify site + Netlify Functions: layout, function limits, environment variables, Blobs, rate limiting, deploy pipeline. |
 | 4 | [04-agent-console.md](04-agent-console.md) | Agent Console: listing `.claude/agents`, chat through a Netlify Function, propose → Approve → commit → redeploy, security (password gate, fine-grained token, path allow-list, rate limits) and long jobs within Netlify's time limits. |
 | 5 | [05-testing-accessibility.md](05-testing-accessibility.md) | Test strategy (unit, contract, function, Playwright e2e) and WCAG 2.2 AA requirements with axe automation. |
+| — | [decisions.md](decisions.md) | The lead's decisions (architecture, no rip-current proxy, Approve to `main`, Netlify Free, fine-grained token). These override the other docs. |
 | — | [expert-roster.md](expert-roster.md) | The 13 expert agents to design, build, test, deploy and run Beach Day: one-line jobs, personas, ownership, and the shared skills matrix. |
 
 ## Key decisions (proposed)
@@ -28,18 +29,22 @@ All findings were checked against official documentation on **2026-12-13**. Each
 | Server code | Netlify Functions only for the Agent Console | Only place secrets are needed (03, 04) |
 | Chat | Streaming function (60 s limit), low effort, capped tool steps | Netlify streaming limit (03, 04) |
 | Long agent work | Background function (15 min) + job state in Blobs (strong consistency) + polling; idempotent for Netlify's retries | Netlify background limits (04) |
-| Code changes | Agents can only *propose*; a human Approve commits via the GitHub Git Data API (one atomic commit, `force: false`) → Netlify auto-deploys | Requirement + GitHub docs (04) |
+| Code changes | Agents can only *propose*; a human Approve commits (straight to `main`, D3) via the GitHub Git Data API (one atomic commit, `force: false`) → Netlify auto-deploys | Requirement + GitHub docs (04) |
 | GitHub access | Fine-grained PAT: owner `fcardenasfor`, repo `beachday` only, Contents read/write, with expiry; production context only | GitHub docs (04) |
 | Path control | Server-side allow-list; agents can't touch `netlify/**`, `netlify.toml`, `_headers`, `.claude/**`, `.github/**`, `package*.json`, scripts, env files | Prevents agents weakening their own guard rails (04) |
 | Default model | `claude-opus-5-5`; agents may pick `sonnet` → `claude-sonnet-5-5`, `haiku` → `claude-haiku-5-5`, `fable` → `claude-fable-5-2` | Claude Models overview (04) |
 
-## Open questions for the owner
+## Decisions made by the lead
 
-1. Netlify plan: Free/Personal or Pro? (Pro adds env-var scopes and site password protection; the design works without them.)
-2. Approve mode: commit straight to `main` (simplest, as requested) or open a PR and merge after a Deploy Preview (safer)?
-3. Final beach list and exact coordinates.
-4. Monthly Claude spend ceiling for the console (to set the daily budget and the workspace spend limit).
-5. Does Beach Day stay non-commercial? (Required for the free Open-Meteo API.)
+Recorded in [decisions.md](decisions.md). That file overrides anything else in these docs.
+
+- **D1:** a PWA on Netlify. It has a static front end and Netlify Functions for the Claude and GitHub calls. There are no other servers.
+- **D2:** no rip-current proxy. The app links to the National Weather Service instead.
+- **D3:** Approve commits straight to `main`.
+- **D4:** stay on the Netlify Free plan for now.
+- **D5:** use a fine-grained personal access token for GitHub.
+
+Still open: the final beach list, the monthly Claude spend ceiling, and whether Beach Day stays non-commercial.
 
 ## Spikes to run first
 
