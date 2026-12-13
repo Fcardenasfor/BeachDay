@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Beach Day sign in (test app)</title>
+<style>
+  :root{color-scheme:light dark}
+  body{font:17px/1.4 system-ui;margin:16px;background:#fff;color:#0b1f2a}
+  a{color:#0a4d8c} label{display:block;margin-top:12px} input{font:inherit;min-height:44px;width:100%;box-sizing:border-box;background:#fff;color:#0b1f2a;border:1px solid #4a5f6b}
+  button{font:inherit;min-height:44px;min-width:44px;margin:12px 8px 0 0;padding:0 12px;background:#0a4d8c;color:#fff;border:0;border-radius:8px}
+  :focus-visible{outline:3px solid #0a4d8c;outline-offset:2px}
+  @media (prefers-color-scheme:dark){body{background:#0b1f2a;color:#f2f7fa} a{color:#9fd0ff} input{background:#10303f;color:#f2f7fa;border-color:#9fb8c4} button{background:#9fd0ff;color:#0b1f2a} :focus-visible{outline-color:#9fd0ff}}
+</style></head>
+<body>
+<header><nav aria-label="Main"><a href="/login">Forecast</a> <a id="agents-link" href="/agents" hidden>Agents</a> <button type="button" id="signout" hidden>Sign out</button></nav></header>
+<main id="main"></main>
+<script src="/supabase.js"></script>
+<script>
+  // Stand-in for src/auth + the console shell. Uses the REAL supabase-js client with placeholders only; every Supabase call is mocked by Playwright.
+  const SUPABASE_URL = "https://example-ref.supabase.co", PUBLISHABLE = "sb_publishable_TESTONLY0000000000";
+  const sb = window.supabase.createClient(SUPABASE_URL, PUBLISHABLE, { auth: { flowType: "pkce", detectSessionInUrl: true } });
+  const main = document.getElementById("main"), here = location.pathname;
+  const $ = (h) => { main.innerHTML = h; return main; };
+  const say = (t) => { document.getElementById("msg").textContent = t; };
+  const msg = '<p id="msg" role="status"></p>';
+  const field = (id, label, type, ac) => `<label for="${id}">${label}</label><input id="${id}" name="${id}" type="${type}" autocomplete="${ac}" required>`;
+
+  async function role(session) { // RLS returns only the caller's own row; the UI uses this only to show or hide a link
+    const { data } = await sb.from("profiles").select("role").eq("id", session.user.id);
+    return data && data[0] ? data[0].role : null;
+  }
+  async function shell() {
+    const { data: { session } } = await sb.auth.getSession();
+    document.getElementById("signout").hidden = !session;
+    document.getElementById("agents-link").hidden = !(session && (await role(session)) === "super_admin");
+    return session;
+  }
+  document.getElementById("signout").onclick = async () => { await sb.auth.signOut({ scope: "local" }); location.assign("/login"); };
+
+  async function login() {
+    document.title = "Sign in - Beach Day";
+    $(`<h1>Sign in</h1><form id="f">${field("email", "Email", "email", "email")}${field("password", "Password", "password", "current-password")}
+      <button type="submit">Sign in</button><button type="button" id="signup">Create account</button><button type="button" id="google">Continue with Google</button>
+      <button type="button" id="forgot">Forgot password</button></form>${msg}`);
+    const v = () => ({ email: email.value, password: password.value });
+    f.onsubmit = async (e) => { e.preventDefault(); const { error } = await sb.auth.signInWithPassword(v());
+      if (error) say("Email or password is incorrect."); else location.assign("/agents"); };
+    signup.onclick = async () => { const { error } = await sb.auth.signUp({ ...v(), options: { emailRedirectTo: location.origin + "/auth/callback" } });
+      say(error ? "We couldn't create that account. Check the details and try again." : "If this address can be used, we sent a link. Check your email to finish."); };
+    google.onclick = () => sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + "/auth/callback" } });
+    forgot.onclick = async () => { await sb.auth.resetPasswordForEmail(email.value, { redirectTo: location.origin + "/auth/reset" });
+      say("If an account exists for that address, we sent a link."); };
+  }
+  async function callback() { // detectSessionInUrl exchanges ?code= (PKCE) before getSession resolves
+    $(`<h1>Signing you in</h1>${msg}`);
+    const session = await shell();
+    if (session) location.replace("/agents"); else { document.title = "Sign-in problem - Beach Day"; $(`<h1>Sign-in didn't finish</h1><p role="status">That link has expired or was already used.</p><a href="/login">Back to sign in</a>`); }
+  }
+  async function reset() {
+    document.title = "Choose a new password - Beach Day";
+    const session = await shell();
+    if (!session) return $(`<h1>Choose a new password</h1><p role="status">That link has expired or was already used.</p><a href="/login">Back to sign in</a>`);
+    $(`<h1>Choose a new password</h1><form id="f">${field("pw", "New password", "password", "new-password")}<button type="submit">Save password</button></form>${msg}`);
+    f.onsubmit = async (e) => { e.preventDefault(); const { error } = await sb.auth.updateUser({ password: pw.value }); say(error ? "We couldn't save that password." : "Password saved."); };
+  }
+  async function agents() {
+    document.title = "Agents - Beach Day";
+    const session = await shell();
+    if (!session) return location.replace("/login");
+    const res = await fetch("/api/agents", { headers: { Authorization: "Bearer " + session.access_token } }); // authorization happens in the function, never here
+    if (res.status === 401) return location.replace("/login");
+    if (res.status === 403) return $(`<h1>Agents</h1><p role="status">You don't have access to the Agent Console.</p>`);
+    const list = await res.json();
+    $(`<h1>Agents</h1><ul>${list.map((a) => `<li>${a.name}</li>`).join("")}</ul>`);
+  }
+  (async () => {
+    if (here === "/auth/callback") return callback();
+    await shell();
+    if (here === "/auth/reset") return reset();
+    if (here === "/agents") return agents();
+    return login();
+  })();
+</script>
+</body>
+</html>
