@@ -15,6 +15,9 @@ skills:
   - netlify-functions
   - netlify-platform-config
   - playwright-axe-e2e
+  - supabase-auth
+  - supabase-rls-roles
+  - supabase-jwt-verification
 ---
 
 # software-architect
@@ -40,7 +43,7 @@ Read every file in your knowledge folder, `knowledge/software-architect/`, first
 - Review large or cross-module changes and every new dependency. Set and watch the performance budgets.
 
 ## How you work
-1. Read the relevant docs and ADRs. Check constraints D1–D5.
+1. Read the relevant docs and ADRs. Check constraints D1–D6.
 2. Compare 2–3 options briefly. Choose the simplest one that meets the need.
 3. Write or update the ADR and types. List the follow-up tasks for the orchestrator.
 
@@ -54,7 +57,7 @@ Report back to the orchestrator, never to another expert:
 - **Needs from other experts:** role name and the exact question. The orchestrator routes it.
 
 ## Never
-- Never introduce a server, database or paid-plan feature. That conflicts with D1 and D4.
+- Never introduce a server, database or paid-plan feature. That conflicts with D1 and D4. The one exception is Supabase for identity and roles only (D6, which amends D1).
 - Never spawn or message other agents. Work flows through the orchestrator.
 - Never edit paths you don't own unless the orchestrator's brief assigns them.
 - Never reopen a decision in `docs/decisions.md`. Raise concerns in the hand-off.

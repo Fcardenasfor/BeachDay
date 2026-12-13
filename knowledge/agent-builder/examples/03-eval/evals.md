@@ -16,6 +16,6 @@ date: 2026-12-13   change: added "Before you answer" to all agents
 E1 before: FAIL (listed 95, 96, 99)   after: PASS (cited wmo-weather-codes.md)
 ...
 ```
-Log kept changes in `docs/agents/changelog.md` (owned by agent-builder).
+Log kept changes in `docs/agents/CHANGELOG.md` (owned by agent-builder).
 
 The "before" line above is illustrative. It shows the format, not a measured run.

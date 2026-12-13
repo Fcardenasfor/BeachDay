@@ -24,7 +24,7 @@ Strategy: `docs/05-testing-accessibility.md` §4–6.
 3. Manifest: fetch it and assert the required fields and the content type.
 4. Service worker: `navigator.serviceWorker.controller` is set after the first load and reload.
 5. Errors: Open-Meteo 500 or timeout → readable error with retry. API 429 → "Try again in a minute".
-6. Console: bad then good password (paste allowed) → agents list (name, model, personality) → streamed reply → proposal card → diff → Approve dialog (focus trap, Escape) → mocked commit success.
+6. Console (D6, Supabase and Google mocked with `page.route`, never real): signed-out → login page; wrong then right password (paste allowed) → role `user` sees "no access" → `super_admin` → agents list (name, model, personality) → streamed reply → proposal card → diff → Approve dialog (focus trap, Escape) → mocked commit success.
 
 ## Accessibility scans
 ```ts

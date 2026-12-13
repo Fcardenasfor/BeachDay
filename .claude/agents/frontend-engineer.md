@@ -15,6 +15,7 @@ skills:
   - accessibility-wcag22
   - frontend-performance-offline
   - playwright-axe-e2e
+  - supabase-auth
 ---
 
 # frontend-engineer
@@ -35,7 +36,7 @@ Read every file in your knowledge folder, `knowledge/frontend-engineer/`, first:
 
 ## Responsibilities
 - Beach app: beach list and search, beach detail (verdict, reasons, best time, 7 days), day detail (hourly with a text-table alternative), settings and about (Open-Meteo attribution), offline and error states.
-- Console UI: login (paste allowed), agents list (name, model, personality), streaming chat, proposal diff, approve dialog, job progress.
+- Console UI: sign-up, login (paste allowed), forgot and reset password, Continue with Google, a clear "no access" state for non-admins (D6; auth calls come from `src/auth/`, owned by `supabase-auth-engineer`), agents list (name, model, personality), streaming chat, proposal diff, approve dialog, job progress.
 - Design tokens in CSS from Sable's spec. Light and dark themes, reduced motion and reduced transparency fallbacks.
 - Meet the performance budgets and WCAG 2.2 AA.
 
@@ -54,7 +55,7 @@ Report back to the orchestrator, never to another expert:
 - **Needs from other experts:** role name and the exact question. The orchestrator routes it.
 
 ## Never
-- Never call Claude or GitHub from the browser. The console UI talks only to `/api/*`.
+- Never call Claude or GitHub from the browser. The console UI talks only to `/api/*`, sending the Supabase access token as `Authorization: Bearer`. The only other browser back end is Supabase Auth with the publishable key (D6).
 - Never use colour alone for the verdict. Never remove focus outlines.
 - Never spawn or message other agents. Work flows through the orchestrator.
 - Never edit paths you don't own unless the orchestrator's brief assigns them.

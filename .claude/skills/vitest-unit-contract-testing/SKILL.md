@@ -1,6 +1,6 @@
 ---
 name: vitest-unit-contract-testing
-description: "How Beach Day writes unit, contract and function tests with Vitest: table-driven boundary tests, recorded Open-Meteo fixtures, schema-drift checks, mocked fetch for Claude and GitHub, and handler tests with Request objects. Use when writing or reviewing Vitest tests."
+description: "How Beach Day writes unit, contract and function tests with Vitest: table-driven boundary tests, recorded Open-Meteo fixtures, schema-drift checks, mocked fetch for Claude, GitHub and Supabase, signed test JWTs for the auth guard, and handler tests with Request objects. Use when writing or reviewing Vitest tests."
 user-invocable: false
 ---
 
@@ -25,12 +25,14 @@ Strategy: `docs/05-testing-accessibility.md` §1–3.
 
 ## Function tests
 - Import the handler and call it with `new Request(url, { method, headers, body })` and a minimal context `{ ip, ... }`.
-- Mock outbound `fetch` (msw or `vi.stubGlobal("fetch", ...)`) for `api.anthropic.com` and `api.github.com`. **No test may call the real Claude API or write to the real repo.**
+- Mock outbound `fetch` (msw or `vi.stubGlobal("fetch", ...)`) for `api.anthropic.com`, `api.github.com` and `<project-ref>.supabase.co`. **No test may call the real Claude API, write to the real repo or touch a real Supabase project.**
+- Auth (D6): sign test tokens with a local ES256 key pair and a local JWKS (jose), as in `knowledge/supabase-auth-engineer/examples/02-auth-guard/`. Never use a real project key; placeholders only (`sb_publishable_TESTONLY...`).
 - Blobs: use the local Netlify Blobs sandbox through `@netlify/vite-plugin` or `netlify dev`, or inject a fake store behind an interface.
 - Must-have cases:
-  - Auth: bad password, lockout, tampered cookie, missing or foreign Origin, CSRF mismatch.
+  - Auth (D6, every protected function): 401 for missing, malformed, expired, bad-signature, wrong-`iss`, wrong-`aud` tokens; 403 for role `user` or no profile row; 200 for `super_admin`; the role lookup sends the publishable key as `apikey` and the caller token as `Authorization`; foreign Origin → 403. (Superseded by D6: bad password, lockout, tampered cookie, CSRF mismatch.)
+  - RLS: the SQL suite in `knowledge/supabase-auth-engineer/examples/01-profiles-rls/` runs on PGlite (no network).
   - Allow-list: traversal, encoded `..`, backslashes, case tricks, denied paths, too many files, oversized file, secret-like content.
-  - Approve: happy path, double approve, head moved but file unchanged, head moved with the file changed (stale), GitHub 409/422.
+  - Approve: requires `super_admin`, records the user id (never the email) in the commit message; happy path, double approve, head moved but file unchanged, head moved with the file changed (stale), GitHub 409/422.
   - Chat: SSE framing, refusal, step cap, `propose_change` never writes to GitHub.
   - Jobs: idempotent re-invocation, time and step caps.
 - Snapshot every endpoint's responses and assert that no env var value appears in them.

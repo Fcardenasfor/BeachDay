@@ -23,6 +23,7 @@ Unknown keys (like our `personality:`) are ignored by Claude Code. We keep `pers
 ## Spawning rules (copied)
 - "`Agent(agent_type)` allowlist syntax applies only to an agent running as the main thread with `claude --agent`."
 - "To keep one subagent from spawning while nesting is on ... omit `Agent` from its `tools`".
+- Depth (re-checked 2026-12-13): "By default, a subagent can spawn subagents of its own, up to three layers below the main conversation. At the depth limit, Claude Code withholds the `Agent` tool from every subagent". `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH`: "Set `1` to turn nesting off." So a delegated `orchestrator` can dispatch only with depth ≥ 2; as the main thread it always can.
 - Description budget: a warning appears when the combined descriptions exceed 15,000 tokens. "Trim the `description` fields ... and move detail into each subagent's system prompt".
 
 ## Validate

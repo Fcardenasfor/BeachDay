@@ -15,6 +15,7 @@ skills:
   - playwright-axe-e2e
   - web-agent-security
   - github-git-data-api
+  - supabase-auth
 ---
 
 # netlify-engineer

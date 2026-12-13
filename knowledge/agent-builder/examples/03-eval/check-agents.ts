@@ -51,12 +51,44 @@ export function checkAgentFile(path: string, opts: { skillsDir?: string; knowled
 // 1) The real team.
 const agentsDir = join(REPO, '.claude/agents');
 const files = readdirSync(agentsDir).filter(f => f.endsWith('.md'));
-assert.equal(files.length, 13, 'expected 13 agents');
+const EXPECTED_AGENTS = 14; // docs/expert-roster.md §1 (supabase-auth-engineer added for D6, 2026-12-13)
+assert.equal(files.length, EXPECTED_AGENTS, `expected ${EXPECTED_AGENTS} agents`);
 const all = files.flatMap(f => checkAgentFile(join(agentsDir, f), { skillsDir: join(REPO, '.claude/skills'), knowledgeDir: join(REPO, 'knowledge') }));
 if (all.length) { console.error(all.join('\n')); process.exit(1); }
 console.log(`PASS ${files.length} agents: frontmatter, no spawning by experts, skills exist, Before-you-answer, sourced knowledge folders`);
-assert.equal(readdirSync(join(REPO, 'knowledge')).filter(d => statSync(join(REPO, 'knowledge', d)).isDirectory() && files.includes(d + '.md')).length, 13);
+assert.equal(readdirSync(join(REPO, 'knowledge')).filter(d => statSync(join(REPO, 'knowledge', d)).isDirectory() && files.includes(d + '.md')).length, EXPECTED_AGENTS);
 console.log('PASS one knowledge folder per agent');
+
+// 1b) Skills wiring matches docs/expert-roster.md §3 (the skill matrix), exactly, and no agent lists a skill twice.
+const roster = readFileSync(join(REPO, 'docs/expert-roster.md'), 'utf8');
+const idToSkill = new Map([...roster.matchAll(/^\| (S\d\d) \| [^|]*\(`([a-z0-9-]+)`\)/gm)].map(m => [m[1]!, m[2]!]));
+const COLS: Record<string, string> = { orch: 'orchestrator', meta: 'agent-builder', arch: 'software-architect', 'o-m': 'open-meteo-integration',
+  score: 'beach-scoring-analyst', pwa: 'pwa-mobile-engineer', fe: 'frontend-engineer', Sable: 'ui-designer-apple-liquid-glass',
+  Wren: 'ux-designer-apple-hig', sec: 'security-engineer', console: 'agent-console-engineer', netlify: 'netlify-engineer',
+  qa: 'qa-engineer', auth: 'supabase-auth-engineer' };
+const afterHeader = roster.slice(roster.indexOf('| Skill | orch |')).split('\n');
+const mLines = afterHeader.slice(0, afterHeader.findIndex(l => !l.startsWith('|')));   // the contiguous matrix table only
+const cols = mLines[0]!.split('|').slice(2, -1).map(c => c.trim());
+assert.equal(cols.length, files.length, 'skill matrix needs one column per agent');
+const fromMatrix = new Map<string, Set<string>>(cols.map(c => [COLS[c] ?? `unknown column ${c}`, new Set()]));
+for (const line of mLines.slice(2)) {
+  const cells = line.split('|').slice(1, -1).map(c => c.trim());
+  const skill = idToSkill.get(cells[0]!.split(' ')[0]!);
+  assert.ok(skill, `matrix row "${cells[0]}" has no skill in the §3 table`);
+  cells.slice(1).forEach((c, i) => { if (c) fromMatrix.get(COLS[cols[i]!]!)!.add(skill!); });
+}
+const wiring: string[] = [];
+for (const f of files) {
+  const fm = parse(readFileSync(join(agentsDir, f), 'utf8').split('\n---\n')[0]!.replace(/^---\n/, '')) as { name: string; skills: string[] };
+  if (new Set(fm.skills).size !== fm.skills.length) wiring.push(`${f}: duplicate skills`);
+  const want = fromMatrix.get(fm.name);
+  if (!want) { wiring.push(`${f}: no column in the skill matrix`); continue; }
+  const have = new Set(fm.skills);
+  for (const s of want) if (!have.has(s)) wiring.push(`${f}: roster matrix lists ${s}, frontmatter does not`);
+  for (const s of have) if (!want.has(s)) wiring.push(`${f}: frontmatter lists ${s}, roster matrix does not`);
+}
+if (wiring.length) { console.error(wiring.join('\n')); process.exit(1); }
+console.log(`PASS skills wiring matches the roster skill matrix (${idToSkill.size} skills × ${cols.length} agents), no duplicates`);
 
 // 2) Bad samples that `claude plugin validate` passes with only warnings must fail here.
 const bad = join(HERE, 'bad-agents');

@@ -26,7 +26,7 @@ Source: MDN PWA guides; design in `docs/02-pwa-installability.md`.
   - **`/api/*`** (console): **network-only, never cached**. It may contain session-specific data.
 - Updates: on a new version, show an accessible "Update available — Reload" toast. Call `skipWaiting()` only when the user accepts.
 - Navigation fallback: serve the cached shell for navigations when offline.
-- Never cache responses that set cookies or carry auth.
+- Never cache responses that set cookies or carry auth, any `https://<project-ref>.supabase.co` response, or the `/auth/callback` and `/auth/reset` pages (D6).
 
 ## Offline UX
 - Show the last forecast with its age and an offline badge. Disable or explain actions that need the network (console chat).

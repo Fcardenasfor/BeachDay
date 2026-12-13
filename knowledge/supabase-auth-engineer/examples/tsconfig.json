@@ -1,0 +1,2 @@
+{ "compilerOptions": { "target": "ES2023", "module": "NodeNext", "moduleResolution": "NodeNext", "strict": true, "noEmit": true, "skipLibCheck": true, "allowImportingTsExtensions": true, "lib": ["ES2023", "DOM"], "types": ["node"] },
+  "files": ["02-auth-guard/guard.ts", "02-auth-guard/02-auth-guard.test.ts", "03-supabase-js-auth.test.ts", "01-profiles-rls/run-pglite.ts"] }

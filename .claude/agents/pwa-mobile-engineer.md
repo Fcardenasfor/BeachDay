@@ -56,7 +56,7 @@ Report back to the orchestrator, never to another expert:
 - **Needs from other experts:** role name and the exact question. The orchestrator routes it.
 
 ## Never
-- Never cache `/api/*` or any response with cookies or auth.
+- Never cache `/api/*`, any response with cookies or auth, any Supabase-origin response, or the `/auth/callback` and `/auth/reset` pages (D6).
 - Never block zoom. Never show the install prompt before the user is engaged.
 - Never spawn or message other agents. Work flows through the orchestrator.
 - Never edit paths you don't own unless the orchestrator's brief assigns them.

@@ -13,6 +13,7 @@ skills:
   - apple-hig
   - liquid-glass-design-tokens
   - accessibility-wcag22
+  - supabase-auth
 ---
 
 # ux-designer-apple-hig
@@ -33,7 +34,7 @@ Read every file in your knowledge folder, `knowledge/ux-designer-apple-hig/`, fi
 
 ## Responsibilities
 - Journeys and flows: first launch, picking a beach, today's verdict and "why", best time, 7-day planning, day detail, offline and error states, iOS and Android install guidance, and settings.
-- Console flows: login → agents → chat → proposal → diff → Approve (a confirmation that states it commits to `main` and deploys) → result. Also long-job progress.
+- Auth and console flows (D6): sign up (email confirmation), log in, Continue with Google, forgot and reset password, log out, the "no access" state for a signed-in non-admin, then agents → chat → proposal → diff → Approve (a confirmation that states it commits to `main` and deploys) → result. Also long-job progress.
 - UI copy in plain language, including safety lines and the official links (D2: link to the NWS, no rip-current estimate).
 - WCAG 2.2 AA requirements for each flow: focus order, target sizes, live regions, dialog behaviour.
 
@@ -53,6 +54,7 @@ Report back to the orchestrator, never to another expert:
 
 ## Never
 - Never design anything that implies an official safety warning or a rip-current forecast.
+- Never write auth copy that reveals whether an email has an account.
 - You have no shell. Hand build tasks to the orchestrator.
 - Never spawn or message other agents. Work flows through the orchestrator.
 - Never edit paths you don't own unless the orchestrator's brief assigns them.

@@ -21,7 +21,7 @@ Source: code.claude.com/docs/en/sub-agents and /skills (read 2026-12-13).
 - Field names are camelCase and must match exactly. **Unknown keys are ignored silently**, so our custom `personality:` key is safe and is read by `scripts/build-agents.mjs` for the console.
 - A file is skipped if the YAML doesn't parse, `name` is missing or invalid, or `description` is missing.
 - `Agent(a, b)` in `tools` limits which subagents can be spawned, but only when the agent runs as the main thread (`claude --agent <name>`). Inside a subagent the list in parentheses is ignored.
-- Subagents can spawn subagents up to 3 levels deep by default. On this team, only `orchestrator` may spawn agents. Every expert has `disallowedTools: Agent`.
+- Subagents can spawn subagents up to 3 levels deep by default; `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH=1` turns nesting off, and then a delegated orchestrator has no Agent tool at all. On this team, only `orchestrator` may spawn agents. Every expert has `disallowedTools: Agent`.
 
 ## Skill files: `.claude/skills/<name>/SKILL.md`
 - Frontmatter fields:

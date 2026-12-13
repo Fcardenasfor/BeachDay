@@ -9,10 +9,13 @@
   "devDependencies": {
     "@anthropic-ai/sdk": "1.20.0",
     "@axe-core/playwright": "4.14.1",
+    "@electric-sql/pglite": "0.6.3",
     "@netlify/blobs": "11.1.13",
     "@netlify/functions": "7.0.0",
     "@playwright/test": "1.63.0",
+    "@supabase/supabase-js": "2.120.0",
     "@types/node": "26.6.12",
+    "jose": "6.3.1",
     "smol-toml": "1.9.1",
     "typescript": "7.0.2",
     "vitest": "5.1.2",

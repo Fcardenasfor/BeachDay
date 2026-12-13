@@ -10,9 +10,9 @@ Each agent file has a **Before you answer** section: read every file in your fol
 ```bash
 cd knowledge && npm install && npm run verify
 ```
-Needs Node 22+ (examples use `--experimental-strip-types`) and Chromium for Playwright (`npx playwright install chromium` if you don't have it). No API keys and no network: Claude, GitHub, Open-Meteo and Netlify Blobs are faked or run from recorded fixtures and local servers. Dependency versions are pinned in `package.json`.
+Needs Node 22+ (examples use `--experimental-strip-types`) and Chromium for Playwright (`npx playwright install chromium` if you don't have it). No API keys and no network: Claude, GitHub, Open-Meteo, Netlify Blobs and Supabase are faked or run from recorded fixtures, local servers and PGlite (Postgres in WASM). If a native Postgres server is installed, the RLS suite also runs on it; otherwise that line is skipped. Dependency versions are pinned in `package.json`.
 
-Last full run (2026-12-13): **29 passed, 0 failed** (about 14 s).
+Last full run (2026-12-13): **34 passed, 0 failed** (including the native Postgres 16 RLS run).
 
 ## Index
 | Agent | docs/ (sources) | examples/ (✔ = run by verify.sh) |
@@ -28,12 +28,14 @@ Last full run (2026-12-13): **29 passed, 0 failed** (about 14 s).
 | `netlify-engineer` | functions API and config, limits, environment variables, Blobs, rate limiting, headers and CSP (docs.netlify.com) | ✔ 01 netlify.toml check · ✔ 02 function type-checked + called · ✔ 03 Blobs conditional writes on a local server |
 | `qa-engineer` | axe accessibility testing, network mocking, service workers, emulation, locators and config (playwright.dev) | ✔ 01 Playwright e2e on iPhone + Android projects · ✔ 02 Vitest boundary tests |
 | `software-architect` | Vite env and build targets (vite.dev), TypeScript strict options (typescriptlang.org), Netlify Functions overview | 01 ADR: browser calls Open-Meteo · ✔ 02 shared types under strict `tsc` (good compiles, bad fails with the 2 expected errors) |
-| `orchestrator` | Claude Code subagents: delegation, parallel/background, nesting, `--agent` (code.claude.com); phase gates and review routing | 01 plan file · ✔ 02 plan checker (waves, shared paths, cycles) · 03 parallel dispatch + hand-off routing |
-| `agent-builder` | subagent frontmatter, skills reference (code.claude.com), evaluating changes | ✔ 01 valid agent · ✔ 02 valid skill (`claude plugin validate`) · ✔ 03 convention checker + eval set |
+| `orchestrator` | Claude Code subagents: delegation, parallel/background, nesting, `--agent` (code.claude.com); phase gates and review routing | 01 plan file · ✔ 02 plan checker (waves, shared paths, cycles; checks any plan file given as an argument) · 03 parallel dispatch + hand-off routing |
+| `agent-builder` | subagent frontmatter, skills reference (code.claude.com), evaluating changes | ✔ 01 valid agent · ✔ 02 valid skill (`claude plugin validate`) · ✔ 03 convention checker (14 agents, roster skill-matrix sync) + eval set |
+| `supabase-auth-engineer` | Auth overview and sessions, passwords and reset, Login with Google, PKCE and redirect URLs, API keys, JWTs/signing keys/JWKS, supabase-js auth reference, RLS, managing user data (supabase.com docs via the docs repo); Google OAuth client set-up (Google); `sources-not-fetched.md` | ✔ 01 profiles migration + RLS + trigger (13 SQL tests on PGlite and on native Postgres when present, plus 2 mutation checks) · ✔ 02 function auth guard (jose ES256 + local JWKS; 401/403/200/503) · ✔ 03 supabase-js auth calls with a fake fetch (PKCE, Google, reset, sign-out; publishable key only) · ✔ strict `tsc` on 02 and 03 |
 
 ## What the examples caught
 - **WMO 97 (heavy thunderstorm)** was missing from the thunderstorm gate in the docs and skills. It is fixed in `docs/01`, `docs/05` and two skills.
 - The **dark glass token** failed contrast (4.44:1). It was raised from 0.80 to 0.86 alpha and all 224 pairs now pass.
+- **supabase-js defaults to the implicit flow**, not PKCE, and **`getClaims()` does not check `iss` or `aud`**. Both are now explicit in the Supabase skills and the guard example.
 - **`claude plugin validate`** only warns on a missing `description` and passes a `name` containing `:` or broken YAML in `tools`. `agent-builder/examples/03-eval/check-agents.ts` fails on those.
 
 ## Sources not retrieved (notes say so where it matters)
@@ -41,6 +43,7 @@ Last full run (2026-12-13): **29 passed, 0 failed** (about 14 s).
 - Netlify custom headers page: `headers-and-csp.md` relies on the project's docs/03, OWASP and MDN.
 - GitHub "Git references" REST page: not retrieved. The `force: false` ref update is marked unverified.
 - web.dev INP thresholds: the 200 ms figure is marked unverified.
+- supabase.com and developers.google.com: blocked from this sandbox. Supabase guides were read from the docs repo (raw.githubusercontent.com); the Supabase Google page and two Google pages came through Firecrawl. `supabase-auth-engineer/docs/sources-not-fetched.md` lists the gaps.
 
 ## Updating a note
 Re-read the official page, update the quote and the retrieved date, and re-run `npm run verify`. Keep each note short and keep the source links.

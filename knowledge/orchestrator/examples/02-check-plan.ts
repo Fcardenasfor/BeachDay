@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
 type Task = { id: string; owner: string; paths: string[]; deps: string[]; done: string };
-const TEAM = new Set(['agent-builder','software-architect','open-meteo-integration','beach-scoring-analyst','pwa-mobile-engineer','frontend-engineer','ui-designer-apple-liquid-glass','ux-designer-apple-hig','security-engineer','agent-console-engineer','netlify-engineer','qa-engineer']);
+const TEAM = new Set(['agent-builder','software-architect','open-meteo-integration','beach-scoring-analyst','pwa-mobile-engineer','frontend-engineer','ui-designer-apple-liquid-glass','ux-designer-apple-hig','security-engineer','agent-console-engineer','netlify-engineer','qa-engineer','supabase-auth-engineer']);
 
 export function tasksFrom(md: string): Task[] {
   const m = md.match(/```json\n([\s\S]*?)```/);
@@ -33,12 +33,14 @@ export function waves(tasks: Task[]): string[][] {
   return out;
 }
 
-const file = process.argv[2] ?? new URL('./01-plan-forecast-card.md', import.meta.url).pathname;
+// With a file argument, check that plan; without one, check the worked example and its known waves.
+const given = process.argv[2];
+const file = given ?? new URL('./01-plan-forecast-card.md', import.meta.url).pathname;
 const w = waves(tasksFrom(readFileSync(file, 'utf8')));
-assert.deepEqual(w, [['T1','T4'],['T2','T3'],['T5','T6'],['T7']]);
-console.log('PASS waves:', w.map(x => x.join('+')).join(' → '));
+if (!given) assert.deepEqual(w, [['T1','T4'],['T2','T3'],['T5','T6'],['T7']]);
+console.log(`PASS waves${given ? ` (${given})` : ''}:`, w.map(x => x.join('+')).join(' → '));
 
-// Bad plans must be rejected.
+// Bad plans must be rejected (always run, whichever plan was checked above).
 const base = tasksFrom(readFileSync(new URL('./01-plan-forecast-card.md', import.meta.url), 'utf8'));
 const clash = base.map(t => t.id === 'T3' ? { ...t, paths: ['src/data/'] } : t);   // T2 and T3 both touch src/data/
 assert.throws(() => waves(clash), /share/); console.log('PASS shared path in one wave rejected');

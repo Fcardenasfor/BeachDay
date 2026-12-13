@@ -36,11 +36,12 @@ export const config: Config = {
 - `rateLimit` is enforced in code on all plans. Enforcement can lag about 10 s, so add a Blobs counter for hard budgets.
 
 ## Beach Day functions
-`auth-login`, `auth-logout`, `agents` (list), `agent-chat` (streaming), `proposals` (list/get), `approve` (commit), `jobs-start` (sync, creates a job and invokes the background function), `agent-job` (background), `jobs-status` (polling). Every protected function calls the shared guard first: session cookie, Origin/CSRF check, rate limit and budget.
+`agents` (list), `agent-chat` (streaming), `proposals` (list/get), `approve` (commit), `jobs-start` (sync, creates a job and invokes the background function), `agent-job` (background), `jobs-status` (polling). Every protected function calls the shared guard first: the Supabase access token and the `super_admin` role on every request (D6, skill `supabase-jwt-verification`; 401/403), then the Origin check, rate limit and budget. Read `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` only; never a Supabase secret or `service_role` key.
+- **Superseded by D6:** `auth-login`, `auth-logout` and the session-cookie/CSRF guard. Login, logout and password reset happen in the browser with supabase-js.
 
 ## Long work
 Chat turns must finish within about 50 s (effort low, ≤ 4 tool steps, capped tokens). Anything longer becomes a job:
-1. `jobs-start` writes a Blobs record and calls the background function with a secret header.
+1. `jobs-start` (guarded) writes a Blobs record with the approver's user id and calls the background function with a secret header. The background function has no user token, so it trusts only that header and the Blobs record.
 2. `agent-job` works in steps and saves progress.
 3. It stops at about 13 min with `needs_continue`.
 4. The client polls `jobs-status`, which reads Blobs with strong consistency.

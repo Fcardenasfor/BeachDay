@@ -39,6 +39,15 @@ run "netlify-engineer 03 Blobs conditional writes"  netlify-engineer/examples $T
 run "qa-engineer 01 Playwright e2e"                 qa-engineer/examples/01-e2e npx playwright test --trace off --reporter=line
 run "qa-engineer 02 Vitest gates"                   . npx vitest run qa-engineer/examples/02-vitest
 run "software-architect 02 strict shared types"     software-architect/examples/02-shared-types bash check.sh
+run "supabase-auth-engineer 01 profiles + RLS (PGlite)" supabase-auth-engineer/examples/01-profiles-rls $TS run-pglite.ts
+if ls -d /usr/lib/postgresql/*/bin >/dev/null 2>&1 || command -v initdb >/dev/null; then
+  run "supabase-auth-engineer 01 profiles + RLS (Postgres)" supabase-auth-engineer/examples/01-profiles-rls bash run-postgres.sh
+else
+  echo "SKIP  supabase-auth-engineer 01 on a native Postgres server (not installed; PGlite run above still counts)"
+fi
+run "supabase-auth-engineer 02 function auth guard"  supabase-auth-engineer/examples/02-auth-guard $TS --test 02-auth-guard.test.ts
+run "supabase-auth-engineer 03 supabase-js auth calls" supabase-auth-engineer/examples $TS --test 03-supabase-js-auth.test.ts
+run "supabase-auth-engineer 02+03 strict tsc"         supabase-auth-engineer/examples npx tsc -p tsconfig.json
 run "orchestrator 02 plan checker"                  orchestrator/examples $TS 02-check-plan.ts
 run "agent-builder 03 agent conventions"            agent-builder/examples/03-eval $TS check-agents.ts
 if command -v claude >/dev/null; then
