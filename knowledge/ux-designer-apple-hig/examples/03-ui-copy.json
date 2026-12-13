@@ -1,14 +1,61 @@
 {
-  "buttons": ["Try Again", "Approve…", "Reject", "Commit", "Cancel", "Refresh Proposal", "Share", "Add to Home Screen"],
-  "alerts": [
-    { "title": "Commit 3 files to main?", "message": "The live site redeploys in about a minute. You can roll back from Netlify.", "buttons": ["Cancel", "Commit"] }
+  "buttons": [
+    "Try Again", "Approve…", "Reject", "Commit", "Cancel", "Refresh Proposal", "Share", "Add to Home Screen",
+    "Log In", "Sign Up", "Continue with Google", "Send Reset Link", "Resend Link", "Send New Link", "Save Password",
+    "Show Password", "Hide Password", "Log Out", "Log Out Everywhere", "Go to Forecast", "Done"
   ],
-  "toolbarTitles": ["South Beach", "Week", "Beaches", "About", "Agent Console"],
+  "alerts": [
+    { "title": "Commit 3 files to main?", "message": "The live site redeploys in about a minute. You can roll back from Netlify.", "buttons": ["Cancel", "Commit"] },
+    { "title": "Log out on all devices?", "message": "This device and every other device using this account will be logged out. A device that is open right now can keep access for up to an hour.", "buttons": ["Cancel", "Log Out Everywhere"] }
+  ],
+  "toolbarTitles": ["South Beach", "Week", "Beaches", "About", "Agent Console", "Log In", "Sign Up", "Reset Password", "New Password"],
   "tabs": ["Today", "Week", "Beaches", "About"],
+  "links": ["Forgot password?", "Create an account", "Log in", "Log in with email instead"],
   "messages": [
     "Can't load the forecast. Check your connection, then try again.",
     "Offline — showing forecast from 9:40 am",
     "main changed since this proposal. Ask the agent to refresh it.",
-    "Forecast guidance only. Check lifeguard flags and the NWS Surf Zone Forecast before swimming."
+    "Forecast guidance only. Check lifeguard flags and the NWS Surf Zone Forecast before swimming.",
+    "Log in to Beach Day",
+    "Email or password is incorrect. Try again, reset your password, or use Continue with Google if you signed up that way.",
+    "Confirm your email to log in. Open the link sent when you signed up, or get a new one.",
+    "Logging in…",
+    "Opening Google…",
+    "Logging you in…",
+    "Logging in with Google was cancelled.",
+    "Couldn't log in with Google. Try again, or use your email and password.",
+    "Create an account",
+    "Signing up…",
+    "Check your email",
+    "If {email} is new to Beach Day, a confirmation link is on its way. Open it on this device, in this browser, to finish.",
+    "No email after a few minutes? Check your spam folder. If you already have an account, log in or reset your password instead.",
+    "If {email} is new to Beach Day, a new link is on its way.",
+    "This link has expired, was already used, or was opened in a different browser. If you already confirmed your email, log in.",
+    "Reset your password",
+    "If an account exists for {email}, a reset link is on its way. Open it on this device, in this browser.",
+    "Choose a new password",
+    "Your new password is saved, and you're logged in.",
+    "This reset link has expired, was already used, or was opened in a different browser. Ask for a new one on this device.",
+    "At least 8 characters.",
+    "Choose a password with at least 8 characters.",
+    "Choose a password that's different from your current one.",
+    "This password has appeared in a data breach. Choose a different one.",
+    "Enter your password.",
+    "Enter an email address, like name@example.com.",
+    "Too many attempts. Wait a few minutes, then try again.",
+    "Can't reach the login service. Check your connection, then try again.",
+    "You're offline. Connect to log in.",
+    "You're logged in.",
+    "You're logged out.",
+    "You don't need an account to check the forecast. Accounts are for the Agent Console.",
+    "Logged in as {email}",
+    "Logs out this device and every other device using this account.",
+    "Checking access…",
+    "Log in to open the Agent Console. It's only for Beach Day admins.",
+    "Your session ended. Log in again to continue. Your unsent message is kept.",
+    "You don't have access",
+    "The Agent Console is only for Beach Day admins. You're logged in as {email}.",
+    "You no longer have access to the Agent Console.",
+    "Can't check your access right now. Try again in a minute."
   ]
 }

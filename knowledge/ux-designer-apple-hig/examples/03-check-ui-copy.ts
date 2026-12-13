@@ -6,11 +6,21 @@
 //   toolbars: titles under 15 characters
 //   tab bars: navigation nouns, not actions; avoid more than 5
 //   writing: avoid "we"/"our" (Beach Day voice), no blame ("you failed"), no exclamation marks in errors
+//   auth (D6, design/ux/auth-flows.md): no account-enumeration phrases; one vocabulary ("Log in/out", never "Sign in/out");
+//   links: no "click here" / bare "here" / "learn more"
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const copy = JSON.parse(readFileSync(new URL("./03-ui-copy.json", import.meta.url), "utf8"));
-const VERBS = new Set(["try", "approve", "reject", "commit", "cancel", "refresh", "share", "add", "install", "retry", "open", "save", "delete", "done"]);
+const VERBS = new Set([
+  "try", "approve", "reject", "commit", "cancel", "refresh", "share", "add", "install", "retry", "open", "save", "delete", "done",
+  "log", "sign", "continue", "send", "resend", "show", "hide", "go",
+]);
+// Short prepositions stay lower case in title case ("Continue with Google", "Go to Forecast").
+const LOWER_IN_TITLE = new Set(["to", "with", "from", "into", "onto", "over"]);
+// Copy that tells a stranger whether an address has an account (D6: never).
+const ENUMERATION = /\b(already (registered|in use|taken)|account (with this email |for this email )?already exists|no account (found|with|for|exists)|not registered|(does ?n[o']t|do ?n[o']t) have an account|(user|email|account) not found|unknown (email|user|account)|welcome back)\b/i;
+const SIGN_IN_OUT = /\bsign(ed|ing)?[ -](in|out)\b/i;
 
 export function lint(c: typeof copy): string[] {
   const p: string[] = [];
@@ -18,7 +28,19 @@ export function lint(c: typeof copy): string[] {
     const words = b.replace("…", "").split(/\s+/);
     if (!VERBS.has(words[0]!.toLowerCase())) p.push(`button "${b}": start with a verb`);
     if (words.length > 4) p.push(`button "${b}": keep to a few words`);
-    if (words.some((w) => w.length > 3 && w[0] !== w[0]!.toUpperCase() && !["to"].includes(w))) p.push(`button "${b}": use title case`);
+    if (words.some((w) => w.length > 3 && w[0] !== w[0]!.toUpperCase() && !LOWER_IN_TITLE.has(w))) p.push(`button "${b}": use title case`);
+  }
+  for (const l of (c.links ?? []) as string[]) {
+    if (/^(click here|here|learn more|more)$/i.test(l.trim()) || /click here/i.test(l)) p.push(`link "${l}": say where it goes`);
+  }
+  const alerts = c.alerts as { title: string; message: string; buttons: string[] }[];
+  const everything = [
+    ...(c.buttons as string[]), ...((c.links ?? []) as string[]), ...(c.messages as string[]), ...(c.toolbarTitles as string[]),
+    ...alerts.flatMap((a) => [a.title, a.message, ...a.buttons]),
+  ];
+  for (const s of everything) {
+    if (ENUMERATION.test(s)) p.push(`"${s}": reveals whether an account exists`);
+    if (SIGN_IN_OUT.test(s)) p.push(`"${s}": use "Log in"/"Log out", not "Sign in"/"Sign out"`);
   }
   for (const a of c.alerts as { title: string; message: string; buttons: string[] }[]) {
     if (a.buttons.length > 3) p.push(`alert "${a.title}": at most three buttons`);
@@ -52,4 +74,22 @@ const bad = lint({
 });
 console.log(bad.map((b) => "  caught: " + b).join("\n"));
 assert.ok(bad.length >= 9);
+
+// Auth copy (D6): enumeration, vocabulary and link text are caught; the neutral wording passes.
+const badAuth = lint({
+  buttons: ["Sign In"],
+  alerts: [],
+  toolbarTitles: [],
+  tabs: [],
+  links: ["Click here"],
+  messages: ["No account found for that email.", "This email is already registered.", "Welcome back, your account is ready."],
+});
+console.log(badAuth.map((b) => "  caught: " + b).join("\n"));
+assert.equal(badAuth.filter((m) => m.includes("reveals whether an account exists")).length, 3);
+assert.ok(badAuth.some((m) => m.includes('not "Sign in"')));
+assert.ok(badAuth.some((m) => m.startsWith('link "Click here"')));
+assert.deepEqual(
+  lint({ buttons: [], alerts: [], toolbarTitles: [], tabs: [], messages: ["If an account exists for {email}, a reset link is on its way."] }),
+  [],
+);
 console.log(`03-check-ui-copy: real copy is clean; ${bad.length} problems caught in the bad sample`);

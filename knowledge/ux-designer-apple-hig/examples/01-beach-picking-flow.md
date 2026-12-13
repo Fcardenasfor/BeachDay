@@ -14,9 +14,9 @@ The HIG pages behind each step are in `../docs/` and named in brackets.
 | **Today** | Verdict for the selected beach, best time, reasons, safety line |
 | **Week** | 7 rows: day, verdict word + glyph, best time |
 | **Beaches** | Searchable list; star a favourite |
-| **About** | Data sources, attribution, safety links, install help |
+| **About** | Data sources, attribution, safety links, install help, Account section (log in or out) |
 
-The Agent Console isn't a tab. It is a separate, password-gated URL for the lead only.
+The Agent Console isn't a tab. It is a separate URL (`/console`), gated by Supabase Auth plus the `super_admin` role and checked in every function (D6). The forecast tabs never need an account. Auth flows and copy: `design/ux/auth-flows.md`.
 
 ## Flow
 1. **Launch.** Show the last beach, with cached data if present, and its age ("Updated 40 min ago"). Never show an alert at launch [alerts: "Avoid showing an alert when your app starts"]. With no cache, show a skeleton and "Loading forecast…" [loading: show something as soon as possible].
