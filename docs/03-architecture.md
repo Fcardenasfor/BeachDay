@@ -6,30 +6,48 @@ Researched 2026-12-13 against Netlify's current docs (Functions overview, API re
 
 ## 1. Shape of the system
 
+Updated 2026-12-13 for D6 (Supabase Auth and the `super_admin` role; amends D1). Role lookup: [ADR 0001](adr/0001-role-lookup-profiles-vs-custom-claims.md). Guard location: [ADR 0002](adr/0002-shared-function-code-in-lib.md).
+
 ```
-                         ┌──────────────────────── Browser / installed PWA ─────────────────────────┐
-                         │  Beach app (public)                 Agent Console (/console, gated)       │
-                         │  - picks beach, renders verdicts    - lists agents, chat, proposals       │
-                         │  - service worker (offline cache)   - Approve button                      │
-                         └───────┬──────────────────────────────────────┬────────────────────────────┘
-                                 │ HTTPS, no key                        │ HTTPS + HttpOnly session cookie
-                                 ▼                                      ▼
-            api.open-meteo.com / marine-api.open-meteo.com     Netlify Functions (/api/*)
-                                                                ├─ auth-login / auth-logout
-                                                                ├─ agents (list)
-                                                                ├─ agent-chat (streaming)
-                                                                ├─ jobs-start → agent-job (background, 15 min)
-                                                                ├─ jobs-status
-                                                                ├─ proposals (list / get / reject)
-                                                                └─ proposals-approve ──► GitHub REST API
-                                                                        │                      │ commit to main
-                                                         Netlify Blobs  │                      ▼
-                                              (sessions, jobs, proposals, rate counters)   Netlify CD
-                                                                                          rebuild + deploy
-                                                         Claude API ◄── agent-chat / agent-job
+   ┌──────────────────────────────── Browser / installed PWA ─────────────────────────────────┐
+   │  Beach app (public, no login)       Agent Console (/console, super_admin only)            │
+   │  - picks beach, renders verdicts    - lists agents, chat, proposals, Approve               │
+   │  - service worker (offline cache;   - supabase-js: URL + publishable key, PKCE,            │
+   │    never caches /api/**, Supabase     session in localStorage                              │
+   │    responses or /auth/*)                                                                   │
+   └────┬──────────────────────────────────────┬──────────────────────────┬─────────────────────┘
+        │ (A) HTTPS, no key                    │ (B) supabase-js           │ (C) HTTPS + Authorization: Bearer <access token>
+        ▼                                      ▼                           ▼
+  api.open-meteo.com              Supabase Auth                      Netlify Functions (/api/*)
+  marine-api.open-meteo.com       https://<project-ref>.supabase.co    every protected function first calls
+                                  /auth/v1: sign up, log in,           _lib/auth/guard  ──(D) JWKS──► Supabase /auth/v1/.well-known/jwks.json
+                                  reset, Google (PKCE), refresh        (401 / 403 / 503)──(E) role──► Supabase /rest/v1/profiles (RLS: own row)
+                                        │                              ├─ agents (list)
+                                        │ OAuth redirect                ├─ agent-chat (streaming)
+                                        ▼                              ├─ jobs-start → agent-job (background, 15 min; no user token)
+                                  accounts.google.com                  ├─ jobs-status
+                                                                       ├─ proposals (list / get / reject)
+                                                                       └─ proposals-approve ──► GitHub REST API (PAT, D5)
+                                                                              │                       │ commit to main (D3)
+                                                               Netlify Blobs  │                       ▼
+                                                    (jobs, proposals, rate counters)            Netlify CD: rebuild + deploy
+                                                               Claude API ◄── agent-chat / agent-job
 ```
 
-Everything user-facing is static files on Netlify's CDN. Server code exists **only** for the Agent Console, because that is the only part that needs secrets (Claude API key, GitHub token).
+Everything user-facing is static files on Netlify's CDN. Server code exists **only** for the Agent Console, because that is the only part that needs secrets (Claude API key, GitHub token). Supabase is a managed service for identity and roles only (D6): no Beach Day code runs there, and console state stays in Netlify Blobs. `auth-login` and `auth-logout` are **superseded by D6**: login, logout and password reset happen in the browser with supabase-js.
+
+### Data flow
+
+| Step | From → to | What travels | Keys and checks |
+| --- | --- | --- | --- |
+| A | Browser → Open-Meteo | Forecast and marine requests | No key. Unchanged by D6; the beach app works signed out (assumed; decisions.md "Still open" 4) |
+| B | Browser ↔ Supabase Auth | Sign up (email confirmation on), password log in, Google (`signInWithOAuth`, redirect to `<site>/auth/callback`), reset (`<site>/auth/reset`), token refresh, `signOut({ scope: "local" })` | `VITE_SUPABASE_URL` + `VITE_SUPABASE_PUBLISHABLE_KEY` (public by design). PKCE flow. Google returns to `https://<project-ref>.supabase.co/auth/v1/callback`, then Supabase redirects to an allow-listed site URL |
+| C | Browser → our functions | `Authorization: Bearer <access token>` on every console call. Never the refresh token | Origin check stays as defence in depth. Bearer tokens are not sent automatically, so the CSRF-token design is superseded |
+| D | Function → Supabase JWKS | Public signing keys | jose `jwtVerify`: issuer `<SUPABASE_URL>/auth/v1`, audience `authenticated`, ES256/RS256 only, `exp` and `sub` required. Fail → **401**. (`getClaims()` alone does not check `iss`/`aud`; ADR 0001) |
+| E | Function → Supabase Data API | `select role from profiles where id = sub` | `SUPABASE_URL` + `SUPABASE_PUBLISHABLE_KEY` in `apikey`, the caller's token in `Authorization`, so RLS returns only their row. One attempt. Not `super_admin` or no row → **403**; upstream error → **503** (fail closed) |
+| F | Function → Claude, GitHub, Blobs | Chat, proposals, the Approve commit | Only after the guard passes. Approve records the approver's Supabase user id (never the email) in the commit message |
+
+Never used anywhere: the Supabase secret key and the legacy `service_role` key (D6). Nothing about the token or the role is cached across requests (ADR 0001; jose's in-memory JWKS public-key cache is an open `security-engineer` item). The background function `agent-job` has no user token: it trusts `JOB_INVOKE_SECRET` and the Blobs job record that the guarded `jobs-start` wrote (`docs/04-agent-console.md` §5).
 
 ### Decision: call Open-Meteo from the browser
 
@@ -43,33 +61,46 @@ Alternative kept in reserve (if CORS, quotas or latency become a problem): a **S
 
 ## 2. Repository layout (proposed)
 
+Planned, not created yet (D6 adds `src/auth/`, `src/types/`, `supabase/` and `netlify/functions/_lib/auth/`).
+
 ```
 /
 ├─ index.html, console.html           # entry points (Vite)
 ├─ src/
 │  ├─ app/                            # beach UI (vanilla TS or a small framework)
-│  ├─ console/                        # Agent Console UI
+│  ├─ console/                        # Agent Console UI (asks the functions; never decides access itself)
+│  ├─ auth/                           # supabase-js browser client (PKCE), login / sign-up / reset / Google, /auth/callback, /auth/reset
 │  ├─ scoring/                        # PURE functions + config (no DOM, no fetch) – shared & unit-tested
 │  ├─ openmeteo/                      # typed client + zod schemas for responses
+│  ├─ types/                          # shared types: forecast, scoring, beaches, console API, auth result and error body
 │  └─ sw.ts                           # service worker
 ├─ public/
 │  ├─ manifest.webmanifest, icons/, screenshots/
 │  └─ _headers                        # CSP, manifest content-type, cache rules
 ├─ data/beaches.json
+├─ supabase/
+│  ├─ migrations/                     # profiles table, RLS, grants, handle_new_user trigger
+│  ├─ tests/                          # RLS SQL tests (from knowledge/supabase-auth-engineer/examples/01-profiles-rls)
+│  └─ runbook/                        # owner-only SQL run by the lead in the SQL editor (first super_admin); docs/06
 ├─ netlify/
 │  └─ functions/
-│     ├─ _lib/                        # auth, rate-limit, github, anthropic, paths allow-list, blobs helpers
-│     ├─ auth-login.mts  auth-logout.mts
+│     ├─ _lib/                        # shared function code; never a function itself (ADR 0002)
+│     │  ├─ auth/guard.mts            # Supabase token + super_admin guard (supabase-auth-engineer; ADR 0001, 0002)
+│     │  ├─ security/                 # Origin check, path allow-list, secret scan (security-engineer)
+│     │  └─ …                         # rate-limit, budget, github, anthropic, blobs helpers
 │     ├─ agents.mts
 │     ├─ agent-chat.mts
 │     ├─ jobs-start.mts  agent-job.mts (background)  jobs-status.mts
 │     └─ proposals.mts   proposals-approve.mts
+│        (auth-login.mts, auth-logout.mts: superseded by D6, not built)
 ├─ scripts/build-agents.mjs           # parses .claude/agents/*.md → generated agents.json for functions
 ├─ .claude/agents/*.md                # the agent team (also used by Claude Code)
 ├─ tests/ (unit, functions, e2e)
-├─ docs/
+├─ docs/  (adr/ holds the team's ADRs)
 └─ netlify.toml
 ```
+
+Module boundaries for auth: only `src/auth/` imports supabase-js in the browser, and only `netlify/functions/_lib/auth/` imports it (plus jose) in functions. Other modules import the guard and the types from `src/types/`, never each other's internals. No module reads a Supabase secret or `service_role` key, because none is configured (D6).
 
 Tooling recommendation: **Vite + TypeScript**, no heavy framework (Preact is fine if a team member prefers components). Netlify's docs recommend `@netlify/vite-plugin` so functions, Blobs and environment variables behave locally as in production; the Netlify CLI (`netlify dev`) is the fallback.
 
@@ -183,22 +214,21 @@ Enforcement may lag up to ~10 s after a client crosses the threshold, so keep an
 
 Key-value store available from functions without credentials (site ID and token are injected).
 
-- `getStore(name)` for site-wide stores (sessions, proposals, jobs, counters); `getDeployStore(name)` for per-deploy data.
+- `getStore(name)` for site-wide stores (proposals, jobs, counters); `getDeployStore(name)` for per-deploy data.
 - `set`, `setJSON(key, value, { metadata, onlyIfMatch, onlyIfNew })`, `get(key, { type: "json", consistency })`, `list()`, `delete`.
 - **Consistency:** default is **eventual**: new keys are visible globally at once, but **updates/deletes may take up to 60 s to reach all edge locations**. Use `consistency: "strong"` (per store or per read) for job status, proposal status and rate counters.
 - `onlyIfMatch` (ETag) / `onlyIfNew` give optimistic concurrency: use them so two Approve clicks can't commit twice.
 - Last write wins otherwise.
+- **D6:** identity lives in Supabase, console state stays here (D1 as amended). Blobs never hold access or refresh tokens, roles, emails or any Supabase key. Records name people only by their Supabase user id (`sub`), and a stored id never grants access: every request still goes through the guard (ADR 0001).
 
 Stores:
 
 | Store | Key | Value |
 | --- | --- | --- |
-| `sessions` | session id | `{ createdAt, expiresAt, ipHash }` (or use stateless signed cookies and skip this) |
-| `jobs` | job id | `{ agent, status, events[], messages, proposalIds, startedAt, updatedAt }` |
-| `proposals` | proposal id | `{ agent, summary, files[], baseSha, status, history[] }` |
-| `counters` | `YYYY-MM-DD` / `login:<ipHash>` | request counts, failed logins |
-
----
+| ~~`sessions`~~ | — | **Superseded by D6:** Supabase holds sessions; don't create this store |
+| `jobs` | job id | `{ agent, status, startedBy (Supabase user id), events[], messages, proposalIds, startedAt, updatedAt }`. `agent-job` trusts this record and `JOB_INVOKE_SECRET`, since it has no user token |
+| `proposals` | proposal id | `{ agent, summary, files[], baseSha, status, createdBy, approvedBy (Supabase user ids), history[] }` |
+| `counters` | `YYYY-MM-DD` / `user:<sub>:YYYY-MM-DD` | daily request budget, optional per-user counts. ~~`login:<ipHash>` failed logins~~ superseded by D6: login attempts go straight from the browser to Supabase Auth, so its rate limits are Supabase project settings (`docs/06-supabase-auth.md`) |
 
 ## 6. Deploy pipeline
 

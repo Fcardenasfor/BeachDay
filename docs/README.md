@@ -10,11 +10,15 @@ All findings were checked against official documentation on **2026-12-13**. Each
 | --- | --- | --- |
 | 1 | [01-beach-day-scoring.md](01-beach-day-scoring.md) | The use case, candidate beaches, the Open-Meteo fields to request, Open-Meteo's terms and limits, and a sourced scoring model (safety gates + weighted comfort score). |
 | 2 | [02-pwa-installability.md](02-pwa-installability.md) | What makes a PWA installable on Android and iPhone, the manifest and service worker plan, and when a native wrapper (Capacitor) would be needed. |
-| 3 | [03-architecture.md](03-architecture.md) | Static Netlify site + Netlify Functions: layout, function limits, environment variables, Blobs, rate limiting, deploy pipeline. |
-| 4 | [04-agent-console.md](04-agent-console.md) | Agent Console: listing `.claude/agents`, chat through a Netlify Function, propose → Approve → commit → redeploy, security (password gate, fine-grained token, path allow-list, rate limits) and long jobs within Netlify's time limits. |
+| 3 | [03-architecture.md](03-architecture.md) | Static Netlify site + Netlify Functions, with Supabase for identity and roles (D6): system diagram and data flow, layout, function limits, environment variables, Blobs, rate limiting, deploy pipeline. |
+| 4 | [04-agent-console.md](04-agent-console.md) | Agent Console: listing `.claude/agents`, chat through a Netlify Function, propose → Approve → commit → redeploy, security (Supabase token and `super_admin` check in every function (D6; the old password gate is superseded), fine-grained token, path allow-list, rate limits) and long jobs within Netlify's time limits. |
 | 5 | [05-testing-accessibility.md](05-testing-accessibility.md) | Test strategy (unit, contract, function, Playwright e2e) and WCAG 2.2 AA requirements with axe automation. |
-| — | [decisions.md](decisions.md) | The lead's decisions (architecture, no rip-current proxy, Approve to `main`, Netlify Free, fine-grained token). These override the other docs. |
-| — | [expert-roster.md](expert-roster.md) | The 13 expert agents to design, build, test, deploy and run Beach Day: one-line jobs, personas, ownership, and the shared skills matrix. |
+| 6 | [06-supabase-auth.md](06-supabase-auth.md) | Supabase Auth set-up runbook (D6): project settings, Site URL and redirect allow-list, Google OAuth client, email confirmation, keys, and the SQL that makes the first `super_admin`. |
+| — | [adr/](adr/README.md) | The team's architecture decision records, e.g. [ADR 0001](adr/0001-role-lookup-profiles-vs-custom-claims.md) (role read from `profiles` on every request) and [ADR 0002](adr/0002-shared-function-code-in-lib.md) (auth guard in `netlify/functions/_lib/auth/`). |
+| — | [security/threat-model.md](security/threat-model.md) | Threat model and security runbooks, owned by `security-engineer` (D6 auth model included). |
+| — | [agent-brains.md](agent-brains.md) | Each agent's brain: identity, rules, inputs and outputs. |
+| — | [decisions.md](decisions.md) | The lead's decisions (architecture, no rip-current proxy, Approve to `main`, Netlify Free, fine-grained token, Supabase Auth with a `super_admin` console). These override the other docs. |
+| — | [expert-roster.md](expert-roster.md) | The expert agents (14 since `supabase-auth-engineer` was added for D6) to design, build, test, deploy and run Beach Day: one-line jobs, personas, ownership, and the shared skills matrix. |
 
 ## Key decisions (proposed)
 
@@ -27,6 +31,7 @@ All findings were checked against official documentation on **2026-12-13**. Each
 | App type | PWA first; Capacitor only for store listing, widgets or background features | MDN / WebKit capabilities (02) |
 | Front end | Vite + TypeScript, small or no framework; hand-written service worker | Simple static build on Netlify (03) |
 | Server code | Netlify Functions only for the Agent Console | Only place secrets are needed (03, 04) |
+| Identity and roles | Supabase Auth (email/password, Google) + `profiles.role`; every function verifies the token and reads the role per request with the publishable key under RLS; never the secret or `service_role` key | D6; [ADR 0001](adr/0001-role-lookup-profiles-vs-custom-claims.md) (03, 06) |
 | Chat | Streaming function (60 s limit), low effort, capped tool steps | Netlify streaming limit (03, 04) |
 | Long agent work | Background function (15 min) + job state in Blobs (strong consistency) + polling; idempotent for Netlify's retries | Netlify background limits (04) |
 | Code changes | Agents can only *propose*; a human Approve commits (straight to `main`, D3) via the GitHub Git Data API (one atomic commit, `force: false`) → Netlify auto-deploys | Requirement + GitHub docs (04) |
@@ -43,8 +48,9 @@ Recorded in [decisions.md](decisions.md). That file overrides anything else in t
 - **D3:** Approve commits straight to `main`.
 - **D4:** stay on the Netlify Free plan for now.
 - **D5:** use a fine-grained personal access token for GitHub.
+- **D6:** Supabase Auth (email and password, or Google) with a `profiles.role`; only `super_admin` opens the Agent Console, chats or Approves. Amends D1: Supabase is allowed for identity and roles only.
 
-Still open: the final beach list, the monthly Claude spend ceiling, and whether Beach Day stays non-commercial.
+Still open: the final beach list, the monthly Claude spend ceiling, whether Beach Day stays non-commercial, and the Supabase set-up choices (decisions.md "Still open" 4).
 
 ## Spikes to run first
 
@@ -52,6 +58,7 @@ Still open: the final beach list, the monthly Claude spend ceiling, and whether 
 2. Deploy a hello-world streaming function and a background function on the real Netlify plan; measure the actual streaming time limit (docs disagree: 60 s vs. an older 10 s statement).
 3. Add a custom `personality:` field to one agent file and run `claude plugin validate .claude/agents`.
 4. Commit one file to a throwaway branch with the fine-grained token through the Git Data API.
+5. (D6) From a deployed function, verify a real Supabase access token against the project JWKS and time the `profiles` role lookup under RLS (ADR 0001).
 
 ## Research method
 
